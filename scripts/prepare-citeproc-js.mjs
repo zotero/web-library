@@ -8,7 +8,7 @@ import { minify } from 'terser';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const stylesCacheTime = process.env.CITEPROC_JS_CACHE_TIME ?? 86400000;
-const citeprocJSURL = 'https://raw.githubusercontent.com/zotero/zotero/master/chrome/content/zotero/xpcom/citeproc.js';
+const citeprocJSURL = 'https://raw.githubusercontent.com/zotero/zotero/main/chrome/content/zotero/xpcom/citeproc.js';
 
 (async () => {
     const citeprocJSPath = join(ROOT, 'src', 'static', 'js', 'citeproc.js');
