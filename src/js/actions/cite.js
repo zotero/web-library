@@ -30,6 +30,11 @@ const fetchStyleWithRetries = async (styleName, stylesBaseUrl, isSuperseded) => 
 	}
 };
 
+// The style's locale has to be forced: for a dependent style, the XML passed to citeproc-js is its
+// parent's, which knows nothing about the dependent style's locale
+const getCitationLocale = state =>
+	state.cite.styleProperties.defaultLocale || (state.preferences.citationLocale ?? 'en-US');
+
 const getStyleTitle = (styleName, installedCitationStyles = []) =>
 	[...coreCitationStyles, ...installedCitationStyles].find(cs => cs.name === styleName)?.title ?? styleName;
 
@@ -55,12 +60,18 @@ const fetchStyle = async (dispatch, getState, styleName, { isFallback = false } 
 	});
 
 	try {
-		const { styleXml, parentStyleXml } = await fetchStyleWithRetries(styleName, stylesBaseUrl, isSuperseded);
+		const { styleXml, parentStyleXml, styleProps } = await fetchStyleWithRetries(styleName, stylesBaseUrl, isSuperseded);
 		if (isSuperseded()) {
 			return;
 		}
 		const relevantStyleXml = parentStyleXml ?? styleXml;
-		const styleProperties = getStyleProperties(relevantStyleXml);
+		const relevantStyleProperties = getStyleProperties(relevantStyleXml);
+		// A dependent style renders with its parent's XML, but its own locale, if it has one, takes
+		// precedence over the parent's, as in Zotero desktop
+		const styleProperties = {
+			...relevantStyleProperties,
+			defaultLocale: styleProps.defaultLocale || relevantStyleProperties.defaultLocale,
+		};
 
 		dispatch({
 			type: COMPLETE_FETCH_STYLE,
@@ -105,7 +116,7 @@ export const bibliographyFromItems = (itemKeys, libraryKey) => {
 		const state = getState();
 		const Zotero = getZotero();
 		const styleXml = state.cite.styleXml;
-		const { styleHasBibliography, defaultLocale } = state.cite.styleProperties;
+		const { styleHasBibliography } = state.cite.styleProperties;
 		const items = itemKeys.map(key => state.libraries[libraryKey].items[key]);
 		const itemsCSL = items.map(i => Zotero.Utilities.Item.itemToCSLJSON({ ...i, uri: i.key, }));
 
@@ -113,7 +124,7 @@ export const bibliographyFromItems = (itemKeys, libraryKey) => {
 			citeprocJSPath: state.config.citeprocURL,
 			format: 'html',
 			formatOptions: { linkAnchors: true },
-			localeOverride: defaultLocale ? null : state.preferences.citationLocale ?? 'en-US',
+			localeOverride: getCitationLocale(state),
 			localesPath: state.config.localesURL,
 			supportedLocales,
 			useCiteprocJS: true,
@@ -152,7 +163,6 @@ export const citationFromItems = (itemKeys, modifiers, libraryKey) => {
 		const state = getState();
 		const Zotero = getZotero();
 		const styleXml = state.cite.styleXml;
-		const { defaultLocale } = state.cite.styleProperties;
 		const items = itemKeys.map(key => state.libraries[libraryKey].items[key]);
 		const itemsCSL = items.map(i => Zotero.Utilities.Item.itemToCSLJSON({ ...i, uri: i.key, }));
 
@@ -160,7 +170,7 @@ export const citationFromItems = (itemKeys, modifiers, libraryKey) => {
 			citeprocJSPath: state.config.citeprocURL,
 			format: 'html',
 			formatOptions: { linkAnchors: true },
-			localeOverride: defaultLocale ? null : state.preferences.citationLocale ?? 'en-US',
+			localeOverride: getCitationLocale(state),
 			localesPath: state.config.localesURL,
 			supportedLocales,
 			useCiteprocJS: true,

@@ -147,14 +147,6 @@ describe('Test User: Export, bibliography, citations, subscribe to feed', () => 
 		expect(
 			await findByText(dialog, 'Foead, Daniel, Alifio Ghifari, Marchel Budi Kusuma, Novita Hanafiah, and Eric Gunawan. “A Systematic Literature Review of A* Pathfinding.”', { exact: false })
 		).toBeInTheDocument();
-
-		const langComboBox = screen.getByRole('combobox', { name: 'Language' });
-		await userEvent.click(langComboBox);
-		await userEvent.selectOptions(screen.getByRole('listbox', { name: 'Language' }), 'Polish');
-
-		expect(
-			await findByText(dialog, 'Foead, Daniel, Alifio Ghifari, Marchel Budi Kusuma, Novita Hanafiah, i Eric Gunawan. „A systematic literature review of A* pathfinding”.', { exact: false })
-		).toBeInTheDocument();
 	});
 
 	test('Generate bibliography in the selected language', async () => {
@@ -187,6 +179,34 @@ describe('Test User: Export, bibliography, citations, subscribe to feed', () => 
 		expect(
 			await findByText(dialog, 'Foead, Daniel, и остали. „A systematic literature review of A* pathfinding“.', { exact: false })
 		).toBeInTheDocument();
+	});
+
+	test('Generate bibliography in the language of a dependent style that defines one', async () => {
+		renderWithProviders(<MainZotero />, { preloadedState: state });
+		await waitForPosition();
+
+		await userEvent.click(screen.getByRole('button', { name: 'Create Bibliography' }));
+		await waitForPosition();
+
+		const dialog = await screen.findByRole('dialog', { name: 'Bibliography' });
+		const langComboBox = screen.getByRole('combobox', { name: 'Language' });
+		await userEvent.click(langComboBox);
+		await userEvent.selectOptions(screen.getByRole('listbox', { name: 'Language' }), 'Polish');
+		expect(
+			await findByText(dialog, 'Foead, Daniel, et al. „A systematic literature review of A* pathfinding”.', { exact: false })
+		).toBeInTheDocument();
+
+		// Turabian depends on a style without a locale, but defines "en-US" itself, which takes
+		// precedence over the language selected by the user
+		const styleComboBox = screen.getByRole('combobox', { name: 'Citation Style' });
+		await userEvent.click(styleComboBox);
+		await userEvent.click(getByRole(screen.getByRole('listbox', { name: 'Citation Style' }), 'option', { name: /Turabian/ }));
+
+		expect(
+			await findByText(dialog, 'Foead, Daniel, Alifio Ghifari, Marchel Budi Kusuma, Novita Hanafiah, and Eric Gunawan. “A Systematic Literature Review of A* Pathfinding.”', { exact: false })
+		).toBeInTheDocument();
+		expect(langComboBox).toBeDisabled();
+		expect(langComboBox).toHaveValue('English (US)');
 	});
 
 	test('Subscribe to feed using toolbar button', async () => {
