@@ -3,8 +3,18 @@ import { bypass } from 'msw'
 import localesGBForCiteproc from '../fixtures/locales-en-gb.xml';
 import localesUSForCiteproc from '../fixtures/locales-en-us.xml';
 import localesPLForCiteproc from '../fixtures/locales-pl-pl.xml';
+import localesSRCyrlForCiteproc from '../fixtures/locales-sr-cyrl-rs.xml';
+import localesSRLatnForCiteproc from '../fixtures/locales-sr-latn-rs.xml';
 
-const localesRegex = /locales-(en-US|en-GB|pl-PL)/;
+const localesForCiteproc = {
+	'en-US': localesUSForCiteproc,
+	'en-GB': localesGBForCiteproc,
+	'pl-PL': localesPLForCiteproc,
+	'sr-Cyrl-RS': localesSRCyrlForCiteproc,
+	'sr-Latn-RS': localesSRLatnForCiteproc,
+};
+
+const localesRegex = new RegExp(`locales-(${Object.keys(localesForCiteproc).join('|')})\\.xml`);
 
 export const installUnhandledRequestHandler = (server) => {
 	server.listen({
@@ -52,13 +62,7 @@ export const installMockedXHR = () => {
 				if (match) {
 					this.readyState = 4;
 					this.status = 200;
-					if (match[1] === 'en-US') {
-						this.responseText = localesUSForCiteproc;
-					} else if (match[1] === 'en-GB') {
-						this.responseText = localesGBForCiteproc;
-					} else if (match[1] === 'pl-PL') {
-						this.responseText = localesPLForCiteproc;
-					}
+					this.responseText = localesForCiteproc[match[1]];
 					if (this.onreadystatechange) {
 						this.onreadystatechange();
 					}

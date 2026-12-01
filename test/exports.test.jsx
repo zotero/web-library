@@ -66,6 +66,10 @@ describe('Test User: Export, bibliography, citations, subscribe to feed', () => 
 		);
 	});
 
+	afterEach(() => {
+		localStorage.clear();
+	});
+
 	afterAll(() => {
 		uninstallMockedXHR();
 	});
@@ -150,6 +154,38 @@ describe('Test User: Export, bibliography, citations, subscribe to feed', () => 
 
 		expect(
 			await findByText(dialog, 'Foead, Daniel, Alifio Ghifari, Marchel Budi Kusuma, Novita Hanafiah, i Eric Gunawan. „A systematic literature review of A* pathfinding”.', { exact: false })
+		).toBeInTheDocument();
+	});
+
+	test('Generate bibliography in the selected language', async () => {
+		renderWithProviders(<MainZotero />, { preloadedState: state });
+		await waitForPosition();
+
+		await userEvent.click(screen.getByRole('button', { name: 'Create Bibliography' }));
+		await waitForPosition();
+
+		const dialog = await screen.findByRole('dialog', { name: 'Bibliography' });
+		expect(await findByText(dialog, /Silver, David/)).toBeInTheDocument();
+
+		const selectLanguage = async language => {
+			await userEvent.click(screen.getByRole('combobox', { name: 'Language' }));
+			await userEvent.selectOptions(screen.getByRole('listbox', { name: 'Language' }), language);
+		};
+
+		await selectLanguage('Polish');
+		expect(
+			await findByText(dialog, 'Foead, Daniel, et al. „A systematic literature review of A* pathfinding”.', { exact: false })
+		).toBeInTheDocument();
+
+		// citeproc-js asks for Serbian locales by names other than those of the CSL locale files
+		await selectLanguage('Serbian (Latin)');
+		expect(
+			await findByText(dialog, 'Foead, Daniel, i ostali. „A systematic literature review of A* pathfinding“.', { exact: false })
+		).toBeInTheDocument();
+
+		await selectLanguage('Serbian (Cyrllic)');
+		expect(
+			await findByText(dialog, 'Foead, Daniel, и остали. „A systematic literature review of A* pathfinding“.', { exact: false })
 		).toBeInTheDocument();
 	});
 
