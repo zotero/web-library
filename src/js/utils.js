@@ -358,6 +358,15 @@ const JSONTryParse = (json, fallback = {}) => {
 	return output;
 }
 
+// Returns the input as is if it can't be decoded, e.g. because it contains a literal %
+const safeDecodeURIComponent = str => {
+	try {
+		return decodeURIComponent(str);
+	} catch {
+		return str;
+	}
+}
+
 let lastId = 0;
 
 const getUniqueId = (prefix = 'id') => {
@@ -661,6 +670,7 @@ export {
 	removeRelationByItemKey,
 	resizeVisibleColumns,
 	reverseMap,
+	safeDecodeURIComponent,
 	sortByKey,
 	sortItemsByKey,
 	splice,

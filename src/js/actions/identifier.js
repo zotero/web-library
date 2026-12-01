@@ -1,7 +1,7 @@
 import { pick, requestTranslation, EMPTY, ERROR, CHOICE, CHOICE_EXHAUSTED, MULTIPLE, NOT_FOUND } from 'web-common/utils';
 import { getZotero } from 'web-common/zotero';
 
-import { isLikeURL } from '../utils';
+import { isLikeURL, safeDecodeURIComponent } from '../utils';
 import { pluralize } from '../common/format';
 import { getTranslationMessage } from '../common/identifiers';
 import { BEGIN_SEARCH_MULTIPLE_IDENTIFIERS, COMPLETE_SEARCH_MULTIPLE_IDENTIFIERS,
@@ -23,7 +23,7 @@ const searchIdentifier = (identifier, { shouldImport = false } = {}) => {
 
 		if(!shouldImport) {
 			identifier = identifier.trim();
-			const matchDOI = decodeURIComponent(identifier)
+			const matchDOI = safeDecodeURIComponent(identifier)
 				.match(/^https?:\/\/doi.org\/(10(?:\.[0-9]{4,})?\/[^\s]*[^\s.,])$/);
 			if(matchDOI) {
 				identifier = matchDOI[1];

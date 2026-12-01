@@ -324,6 +324,36 @@ describe('Items', () => {
 		expect(hasBeenCreated).toBe(true);
 	});
 
+	test('Look up a URL containing a literal percent sign', async () => {
+		renderWithProviders(<MainZotero />, { preloadedState: state });
+		await waitForPosition();
+
+		await userEvent.click(screen.getByRole('button', { name: 'Add By Identifier' }));
+		await waitForPosition();
+
+		let hasBeenTranslated = false;
+
+		server.use(
+			http.post('https://localhost/translate/web', async ({ request }) => {
+				expect(await request.text()).toEqual('https://example.com/100%-cotton');
+				hasBeenTranslated = true;
+				return HttpResponse.json(searchByIdentifier);
+			}),
+		);
+
+		const input = screen.getByRole('textbox',
+			{ name: 'Enter a URL, ISBNs, DOIs, PMIDs, arXiv IDs, or ADS Bibcodes to add to your library:' }
+		);
+
+		await userEvent.type(
+			input, 'https://example.com/100%-cotton{enter}', { skipClick: true }
+		);
+		await waitForPosition();
+
+		expect(await screen.findByText('Hachiko waits')).toBeInTheDocument();
+		expect(hasBeenTranslated).toBe(true);
+	});
+
 	test('Add items picked from a URL with multiple results', async () => {
 		renderWithProviders(<MainZotero />, { preloadedState: state });
 		await waitForPosition();
