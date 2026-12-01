@@ -5,7 +5,7 @@
 import '@testing-library/jest-dom';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { getAllByRole, getByRole, getByText, screen, waitFor } from '@testing-library/react';
+import { fireEvent, getAllByRole, getByRole, getByText, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event'
 
 import { renderWithProviders } from './utils/render';
@@ -144,6 +144,45 @@ describe('Items', () => {
 
 		expect(hasBeenSearched).toBe(true);
 		expect(hasBeenCreated).toBe(true);
+	});
+
+	test('Ignore Enter and Escape that drive an input method composition in "Add By Identifier"', async () => {
+		renderWithProviders(<MainZotero />, { preloadedState: state });
+		await waitForPosition();
+
+		await userEvent.click(screen.getByRole('button', { name: 'Add By Identifier' }));
+		await waitForPosition();
+
+		let searchesCount = 0;
+
+		server.use(
+			http.post('https://localhost/translate/search', () => {
+				searchesCount++;
+				return HttpResponse.text('No items returned from any translator', { status: 501 });
+			}),
+		);
+
+		const input = screen.getByRole('textbox',
+			{ name: 'Enter a URL, ISBNs, DOIs, PMIDs, arXiv IDs, or ADS Bibcodes to add to your library:' }
+		);
+
+		await userEvent.type(input, '0312558066', { skipClick: true });
+		fireEvent.keyDown(input, { key: 'Enter', code: 'Enter', keyCode: 229, isComposing: true });
+		fireEvent.keyDown(input, { key: 'Escape', code: 'Escape', keyCode: 229, isComposing: true });
+		fireEvent.keyDown(input, { key: 'Enter', code: 'Enter', keyCode: 229 });
+		await waitForPosition();
+
+		expect(screen.getByRole('dialog', { name: 'Add By Identifier' })).toBeInTheDocument();
+		expect(input).toHaveValue('0312558066');
+		expect(searchesCount).toBe(0);
+
+		await userEvent.keyboard('{Enter}');
+		await waitForPosition();
+
+		expect(await screen.findByText(
+			'Zotero could not recognize the specified identifier. Please verify the identifier and try again.'
+		)).toBeInTheDocument();
+		expect(searchesCount).toBe(1);
 	});
 
 	test('Show a message when the identifier is not recognized by the translation server', async () => {

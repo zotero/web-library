@@ -11,6 +11,7 @@ import { MANAGE_TAGS } from '../constants/modals';
 import { pluralize } from '../common/format';
 import { Toolbar } from './ui/toolbars';
 import { useTags } from '../hooks';
+import { isComposing } from '../utils';
 
 const TouchTagselectorActions = memo(() => {
 	const dispatch = useDispatch();
@@ -131,6 +132,9 @@ const TouchTagSelector = () => {
 	}, [dispatch, focusBySelector, selectedTagNames]);
 
 	const handleKeyDown = useCallback(ev => {
+		if(isComposing(ev)) {
+			return;
+		}
 		if(ev.key === 'Escape') {
 			dispatch(toggleTouchTagSelector(false));
 			ev.preventDefault();

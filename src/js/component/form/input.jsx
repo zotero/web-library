@@ -7,6 +7,7 @@ import { Spinner } from 'web-common/components';
 import { createPortal } from 'react-dom';
 
 import AutoResizer from './auto-resizer';
+import { isComposing } from '../../utils';
 import { PortalContext } from '../portal';
 import { useFloating, shift, flip, size } from '@floating-ui/react-dom';
 
@@ -148,6 +149,12 @@ const Input = memo(forwardRef((props, ref) => {
 	}, [onFocus, selectOnFocus]);
 
 	const handleKeyDown = useCallback(ev => {
+		if (isComposing(ev)) {
+			// the key drives the input method, e.g. Enter confirming a conversion, so neither this
+			// field nor any of its containers should act on it
+			ev.stopPropagation();
+			return;
+		}
 		switch (ev.key) {
 			case 'Escape':
 				if(suggestions && suggestions.length && !hasCancelledSuggestions) {

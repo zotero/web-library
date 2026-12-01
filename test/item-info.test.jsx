@@ -5,7 +5,7 @@
 import '@testing-library/jest-dom';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { screen, getAllByRole, getByRole, waitFor } from '@testing-library/react';
+import { fireEvent, screen, getAllByRole, getByRole, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event'
 
 import { renderWithProviders } from './utils/render';
@@ -317,6 +317,40 @@ describe('Item info', () => {
 			{ name: 'Date Modified' })
 		).toHaveTextContent(new RegExp(`^${expectedDate.split(',')[0]}`)));
 		expect(hasBeenPatched).toBe(true);
+	});
+
+	test('Ignores Enter and Escape that drive an input method composition', async () => {
+		let patchedTitle = null;
+		const user = userEvent.setup();
+		renderWithProviders(<MainZotero />, { preloadedState: state });
+		await waitForPosition();
+
+		server.use(
+			http.patch('https://api.zotero.org/users/1/items/VR82JUX8', async ({ request }) => {
+				patchedTitle = (await request.json()).title;
+				return new HttpResponse(null, { status: 204 });
+			}),
+		);
+
+		await user.click(screen.getByRole('textbox', { name: 'Title' }));
+		const titleInput = await screen.findByRole('textbox', { name: 'Title' });
+		expect(titleInput).toHaveFocus();
+		await user.clear(titleInput);
+		await user.type(titleInput, '寿命', { skipClick: true });
+
+		// Chrome and Firefox report keys that confirm or cancel a composition with isComposing
+		fireEvent.keyDown(titleInput, { key: 'Enter', keyCode: 229, isComposing: true });
+		fireEvent.keyDown(titleInput, { key: 'Escape', keyCode: 229, isComposing: true });
+		// Safari reports the confirming Enter after the composition has ended, but with keyCode 229
+		fireEvent.keyDown(titleInput, { key: 'Enter', keyCode: 229 });
+		await waitForPosition();
+
+		expect(titleInput).toHaveFocus();
+		expect(titleInput).toHaveValue('寿命');
+		expect(patchedTitle).toBeNull();
+
+		await user.keyboard('{Enter}');
+		await waitFor(() => expect(patchedTitle).toBe('寿命'));
 	});
 
 	test('It should update creator types after changing the item type', async () => {

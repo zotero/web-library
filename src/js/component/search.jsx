@@ -5,6 +5,7 @@ import { Button, DropdownToggle, DropdownMenu, DropdownItem, Icon, UncontrolledD
 import { noop } from 'web-common/utils';
 
 import FulltextReindexingProgress from './fulltext-reindexing-progress';
+import { isComposing } from '../utils';
 
 const modes = {
 	titleCreatorYear: "Title, Creator, Year",
@@ -123,7 +124,7 @@ const Search = memo(forwardRef((props, ref) => {
 	}, [performSearchDebounce, searchValue]);
 
 	const handleKeyDown = useCallback(ev => {
-		if(ev.target !== ev.currentTarget) {
+		if(ev.target !== ev.currentTarget || isComposing(ev)) {
 			return;
 		}
 

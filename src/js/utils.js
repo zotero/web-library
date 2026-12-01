@@ -367,6 +367,10 @@ const safeDecodeURIComponent = str => {
 	}
 }
 
+// Whether a keydown belongs to an input method composition, e.g. the Enter that confirms a
+// conversion. Safari reports that Enter with isComposing false, but keyCode 229
+const isComposing = ev => !!(ev.nativeEvent ?? ev).isComposing || ev.keyCode === 229;
+
 let lastId = 0;
 
 const getUniqueId = (prefix = 'id') => {
@@ -655,6 +659,7 @@ export {
 	getUserDisplayName,
 	indexByGeneratedKey,
 	indexByKey,
+	isComposing,
 	isLikeURL,
 	isReaderCompatibleBrowser,
 	JSONTryParse,

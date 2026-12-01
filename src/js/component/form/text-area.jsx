@@ -6,6 +6,7 @@ import { noop, pick } from 'web-common/utils';
 import { Spinner } from 'web-common/components';
 
 import AutoResizer from './auto-resizer';
+import { isComposing } from '../../utils';
 
 const NATIVE_INPUT_PROPS = ['autoComplete', 'autoFocus', 'cols', 'disabled', 'form', 'id',
 'maxLength', 'minLength', 'name', 'placeholder', 'readOnly', 'required', 'rows', 'spellCheck',
@@ -70,6 +71,12 @@ const TextAreaInput = memo(forwardRef((props, ref) => {
 	}, [onFocus, selectOnFocus]);
 
 	const handleKeyDown = useCallback(ev => {
+		if (isComposing(ev)) {
+			// the key drives the input method, e.g. Enter confirming a conversion, so neither this
+			// field nor any of its containers should act on it
+			ev.stopPropagation();
+			return;
+		}
 		switch (ev.key) {
 			case 'Escape':
 				onCancel(value !== initialValue, ev);
