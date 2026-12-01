@@ -1,5 +1,3 @@
-import { bypass } from 'msw'
-
 import localesGBForCiteproc from '../fixtures/locales-en-gb.xml';
 import localesUSForCiteproc from '../fixtures/locales-en-us.xml';
 import localesPLForCiteproc from '../fixtures/locales-pl-pl.xml';
@@ -15,20 +13,6 @@ const localesForCiteproc = {
 };
 
 const localesRegex = new RegExp(`locales-(${Object.keys(localesForCiteproc).join('|')})\\.xml`);
-
-export const installUnhandledRequestHandler = (server) => {
-	server.listen({
-		onUnhandledRequest: (req) => {
-			if (req.url.match(localesRegex)) {
-				// handled by XHR mock
-				bypass(req);
-				return;
-			}
-			// https://github.com/mswjs/msw/issues/946#issuecomment-1202959063
-			test(`${req.method} ${req.url} is not handled`, () => { });
-		},
-	});
-};
 
 // msw will complain the next time it tries to mock XHR so we need to uninstall it every time
 export const uninstallMockedXHR = () => {

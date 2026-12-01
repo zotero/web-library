@@ -31,7 +31,7 @@ export default {
 		"^.+\\.m?[jt]sx?$": "babel-jest",
 	},
 	transformIgnorePatterns: [
-		"/node_modules/(?!until-async|balanced-match|react-dnd|dnd-core|@react-dnd|dnd-multi-backend|rdndmb-html5-to-touch|rettime|@open-draft/deferred-promise)",
+		"/node_modules/(?!until-async|balanced-match|react-dnd|dnd-core|@react-dnd|dnd-multi-backend|rdndmb-html5-to-touch|rettime|@open-draft/until|msw|@msw|@mswjs|cookie)",
 		"\\.pnp\\.[^\\/]+$"
 	],
 };

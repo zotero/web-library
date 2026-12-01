@@ -3,9 +3,10 @@ export function setupMSWLifecycle(server) {
 
 	beforeAll(() => {
 		server.listen({
-			onUnhandledRequest: (req, print) => {
-				unhandledRequests.push(`${req.method} ${req.url}`);
-				print.error();
+			onUnhandledFrame: ({ frame, defaults }) => {
+				const { request } = frame.data;
+				unhandledRequests.push(`${request.method} ${request.url}`);
+				defaults.error();
 			},
 		});
 	});

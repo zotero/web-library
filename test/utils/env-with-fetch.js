@@ -14,6 +14,12 @@ class FetchEnvironment extends TestEnvironment {
 		const jsdomParse = this.global.JSON.parse;
 		const NodeResponse = Response;
 		this.global.Response = class extends NodeResponse {
+			// Node's Response.error() returns an instance of Node's Response, but msw only treats
+			// an `instanceof Response` (this class) as a network error, not as a response with status 0
+			static error() {
+				return Object.setPrototypeOf(super.error(), this.prototype);
+			}
+
 			async json() {
 				return jsdomParse(await super.text());
 			}

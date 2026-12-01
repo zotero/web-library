@@ -32,7 +32,13 @@ const state = JSONtoState(stateRaw);
 const topLevelAttachmentState = JSONtoState(topLevelAttachmentStateRaw);
 
 describe('Attachments', () => {
-	const handlers = [];
+	// Kept across tests, as the tag selector refetches tags once an item has been updated, which
+	// can happen after a test has finished
+	const handlers = [
+		http.get('https://api.zotero.org/users/1/collections/WTTJ2J56/items/top/tags', () => {
+			return HttpResponse.json([], { headers: { 'Total-Results': '0' } });
+		}),
+	];
 	const server = setupServer(...handlers)
 	applyAdditionalJestTweaks();
 	setupMSWLifecycle(server);
