@@ -211,4 +211,27 @@ test.describe('Mobile Interaction', () => {
 		expect(patches).toHaveLength(1);
 		await expect(title).toHaveValue('Cooperative pathfinding revisited');
 	});
+
+	test('Attachment drilldown shows the attachment title', async ({ page, serverPort }) => {
+		server = await loadFixtureState('mobile-test-user-item-details-view', serverPort, page);
+
+		await page.getByRole('listitem', { name: 'Full Text' }).tap();
+		await expect(page).toHaveURL(/\/attachment\/[A-Z0-9]{8}\/item-details$/);
+
+		const titleField = page.locator('.touch-details-drilldown').getByRole('listitem', { name: 'Title', exact: true });
+		await expect(titleField).toBeVisible();
+		await expect(titleField).toContainText('Full Text');
+	});
+
+	test('Standalone attachment shows its title', async ({ page, serverPort }) => {
+		server = await loadFixtureState('desktop-test-user-top-level-attachment-view', serverPort, page);
+		// This fixture's device state is for a mouse user, and a large tablet in mouse mode shows the title row anyway
+		await page.locator('.standalone-attachment').dispatchEvent('touchstart');
+		await expect(page.locator('html')).toHaveClass(/\btouch\b/);
+
+		const titleField = page.locator('.standalone-attachment').getByRole('listitem', { name: 'Title', exact: true });
+		await expect(titleField).toBeVisible();
+		await expect(titleField).toContainText('attention-is-all-you-need.pdf');
+	});
+
 });

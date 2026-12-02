@@ -2,12 +2,13 @@
 @use "../../abstracts/mixins/selectors";
 @use "../../abstracts/variables";
 
-.metadata-list {
+// On touch the Info pane shows the title as a heading instead (.item-title)
+.info .metadata-list {
 	.title {
 		@include breakpoints.touch-or-bp-down(sm) {
 			display: none;
 
-			@include selectors.state(".panel.editing .metadata-list") {
+			@include selectors.state(".panel.editing .info") {
 				display: flex;
 				margin-bottom: variables.$form-group-margin-touch;
 				border-bottom-left-radius: variables.$input-btn-border-radius;
@@ -16,7 +17,7 @@
 		}
 
 		@include breakpoints.bp-down-normalized(xs) {
-			@include selectors.state(".panel.editing .metadata-list") {
+			@include selectors.state(".panel.editing .info") {
 				min-height: variables.$line-height-large-touch + 2 * variables.$border-width;
 				padding-bottom: variables.$border-width;
 
