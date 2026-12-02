@@ -3,6 +3,7 @@ import { test, expect } from '../utils/playwright-fixtures.js';
 import { isSingleColumn } from '../utils/common.js';
 
 const DOGS_COLLECTION_KEY = 'WTTJ2J56';
+const ITEM_KEY = '3JCLFUG4';
 
 // Phones, tablets and large tablets each render the item touch header in a differently named navigation.
 // Large tablets also show a separate "Items" navigation next to it.
@@ -19,6 +20,17 @@ const getItemNavigation = page => {
 const withDogsCollectionName = name => ({
 	patchState: state => {
 		state.libraries.u1.dataObjects[DOGS_COLLECTION_KEY].name = name;
+		return state;
+	}
+});
+
+// Turns the fixture's conference paper into an item type whose title field has a different name
+const asItemType = (itemType, titleField) => ({
+	patchState: state => {
+		for (const objects of [state.libraries.u1.items, state.libraries.u1.dataObjects]) {
+			const { title, ...item } = objects[ITEM_KEY];
+			objects[ITEM_KEY] = { ...item, itemType, [titleField]: title };
+		}
 		return state;
 	}
 });
@@ -234,4 +246,27 @@ test.describe('Mobile Interaction', () => {
 		await expect(titleField).toContainText('attention-is-all-you-need.pdf');
 	});
 
+	for (const { itemType, titleField, label } of [
+		{ itemType: 'conferencePaper', titleField: 'title', label: 'Title' },
+		{ itemType: 'case', titleField: 'caseName', label: 'Case Name' },
+		{ itemType: 'email', titleField: 'subject', label: 'Subject' },
+		{ itemType: 'statute', titleField: 'nameOfAct', label: 'Name of Act' },
+	]) {
+		test(`Item details shows the ${label} of a ${itemType} as the heading instead of a field`, async ({ page, serverPort }) => {
+			server = await loadFixtureState('mobile-test-user-item-details-view', serverPort, page, [], asItemType(itemType, titleField));
+
+			const fields = page.locator('.info .metadata-list');
+			await expect(page.getByRole('heading', { name: 'Cooperative pathfinding' })).toBeVisible();
+			await expect(fields.getByRole('listitem', { name: 'Author' })).toBeVisible();
+			const titleRow = fields.getByRole('listitem', { name: label, exact: true, includeHidden: true });
+			await expect(titleRow).toHaveCount(1);
+			await expect(titleRow).toBeHidden();
+		});
+	}
+
+	test('Item details in edit mode shows the Case Name field', async ({ page, serverPort }) => {
+		server = await loadFixtureState('mobile-test-user-item-details-view-edit', serverPort, page, [], asItemType('case', 'caseName'));
+
+		await expect(page.locator('.info .metadata-list').getByRole('listitem', { name: 'Case Name', exact: true })).toBeVisible();
+	});
 });

@@ -18,6 +18,7 @@ const makeFields = ({fields, item, pendingChanges, itemTypeOptions, isReadOnly})
 	return fields.map(f => ({
 		options: f.field === 'itemType' ? itemTypeOptions : null,
 		key: f.field,
+		isTitle: !!f.isTitle,
 		label: f.localized,
 		isReadOnly: isReadOnly ? true : noEditFields.includes(f.field),
 		processing: (pendingChanges || []).some(({ patch }) => f.field in patch),

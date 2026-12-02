@@ -198,6 +198,7 @@ const BoxField = props => {
 		'extra': field.key === 'extra',
 		'interactable': ['url', 'DOI'].includes(field.key),
 		'select': pickInputComponent(field) == SelectInput,
+		'title': field.isTitle,
 		[field.key]: true,
 	};
 

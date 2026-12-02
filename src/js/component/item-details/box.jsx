@@ -15,7 +15,7 @@ const ItemBox = ({ isReadOnly }) => {
 
 	const fields = [
 		{ field: 'itemType', localized: 'Item Type' },
-		...(titleField ? [titleField] : []),
+		...(titleField ? [{ ...titleField, isTitle: true }] : []),
 		{ field: 'creators', localized: 'Creators' },
 		...(itemTypeFields[item.itemType] || []).filter(itf => itf.field !== titleFieldName && !hideFields.includes(itf.field)),
 		...extraFields
