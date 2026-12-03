@@ -1,6 +1,10 @@
 import {test, expect} from "../utils/playwright-fixtures.js";
 import {closeServer, generateTestItems, getServer, loadFixtureState, makeCustomHandler, makeGate, makeGatedHandler, makePaginatedHandler, makeTextHandler, makeWriteHandler} from "../utils/fixed-state-server.js";
 import testUserAddCollection from '../fixtures/response/test-user-add-collection.json' with { type: 'json' };
+import newItemFileAttachment from '../fixtures/response/new-item-file-attachment.json' with { type: 'json' };
+import testUserAddNewAttachmentFile from '../fixtures/response/test-user-add-new-attachment-file.json' with { type: 'json' };
+import testUserChildren from '../fixtures/response/test-user-children.json' with { type: 'json' };
+import testUserManageTags from '../fixtures/response/test-user-manage-tags.json' with { type: 'json' };
 import testUserRemoveItemFromCollection from '../fixtures/response/test-user-remove-item-from-collection.json' with { type: 'json' };
 import testUserTrashItem from '../fixtures/response/test-user-trash-item.json' with { type: 'json' };
 import { getStateWithout } from '../utils/state.js';
@@ -20,6 +24,84 @@ function generateLibraryItems() {
 // Windows user agent.
 function getHighlightKey(page) {
 	return page.evaluate(() => navigator.userAgent.includes('Windows') ? 'Control' : 'Alt');
+}
+
+// Holds item writes to My Library until the returned function is called, then answers each as successful.
+async function holdItemWrites(page) {
+	let release;
+	const released = new Promise(resolve => { release = resolve; });
+	await page.route(url => url.pathname === '/api/users/1/items', async route => {
+		if(route.request().method() !== 'POST') {
+			return route.fallback();
+		}
+		const patches = route.request().postDataJSON();
+		await released;
+		await route.fulfill({
+			contentType: 'application/json',
+			headers: { 'Last-Modified-Version': '2000' },
+			body: JSON.stringify({
+				success: Object.fromEntries(patches.map((patch, index) => [index, patch.key])),
+				successful: Object.fromEntries(patches.map((patch, index) => [index, { key: patch.key, version: 2000, data: { ...patch, version: 2000 } }])),
+				unchanged: {},
+				failed: {},
+			}),
+		});
+	});
+	return release;
+}
+
+function recordApiRequests(page) {
+	const requests = [];
+	page.on('request', request => {
+		const url = new URL(request.url());
+		if(url.pathname.startsWith('/api/')) {
+			requests.push({ method: request.method(), pathname: url.pathname, params: url.searchParams, body: request.postData() });
+		}
+	});
+	return requests;
+}
+
+const animalsGroupHandlers = [
+	makeCustomHandler('/api/groups/5119976/settings/', { value: null, version: 1 }),
+	makeCustomHandler('/api/groups/5119976/', [], { totalResults: 0 }),
+];
+
+async function switchToAnimalsGroup(page) {
+	await page.getByRole('treeitem', { name: 'Animals' }).click();
+	await expect(page).toHaveURL(/\/groups\/5119976\//);
+}
+
+// Gives a file to `target` -- a file input, or a drop target otherwise -- and switches to the Animals group in the
+// same task, so that the library changes while the file is still being read.
+async function addFileAndSwitchToAnimalsGroup(page, target) {
+	const groupNode = await page.getByRole('treeitem', { name: 'Animals' }).elementHandle();
+	await target.evaluate((element, groupNode) => {
+		const dataTransfer = new DataTransfer();
+		dataTransfer.items.add(new File(['%PDF-1.4'], 'hello.pdf', { type: 'application/pdf' }));
+		if(element instanceof HTMLInputElement) {
+			element.files = dataTransfer.files;
+			element.dispatchEvent(new Event('change', { bubbles: true }));
+		} else {
+			for(const type of ['dragenter', 'dragover', 'drop']) {
+				element.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+			}
+		}
+		// collection tree nodes select on mousedown
+		groupNode.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+	}, groupNode);
+	await expect(page).toHaveURL(/\/groups\/5119976\//);
+}
+
+const fileAttachmentHandlers = [
+	makeWriteHandler('/api/users/1/items', 'POST', testUserAddNewAttachmentFile),
+	makeWriteHandler('/api/users/1/items/FFIILLEE/file', 'POST', { exists: 1 }),
+];
+
+// Item templates are fetched from api.zotero.org, not the configured API
+function routeFileAttachmentTemplate(page) {
+	return page.route(url => url.hostname === 'api.zotero.org' && url.pathname === '/items/new', route => {
+		return route.fulfill({ json: newItemFileAttachment, headers: { 'Access-Control-Allow-Origin': '*' } });
+	});
 }
 
 // Selects C74GF3H6 and an item that is not fetched on load, both in the "Formatting" collection. The response
@@ -645,6 +727,171 @@ test.describe('Desktop Interaction', () => {
 		// Retrying succeeds and clears the selection
 		await trashButton.click();
 		await expect(trashButton).toBeDisabled();
+	});
+
+	test('Move To Trash queued behind another is sent to its library after switching library', async ({ page, serverPort }) => {
+		server = await loadFixtureState('desktop-test-user-item-view', serverPort, page, [
+			makeCustomHandler('/api/users/1/items/VR82JUX8/children', []),
+			...animalsGroupHandlers,
+		]);
+		const releaseWrites = await holdItemWrites(page);
+		const requests = recordApiRequests(page);
+		const trashButton = page.getByRole('button', { name: 'Move To Trash' });
+		const queuedRow = page.getByRole('row', { name: 'Understanding dogs' });
+
+		// The first write is held, so the second waits in the queue
+		await trashButton.click();
+		await queuedRow.click();
+		await trashButton.click();
+		await switchToAnimalsGroup(page);
+		releaseWrites();
+		await expect.poll(() => requests.filter(r => r.method === 'POST').map(r => r.pathname))
+			.toEqual(['/api/users/1/items', '/api/users/1/items']);
+
+		await page.getByRole('treeitem', { name: 'My Library' }).click();
+		await page.getByRole('treeitem', { name: 'Dogs' }).click();
+		await expect(page.getByRole('row', { name: 'Effects of diet restriction on life span and age-related changes in dogs' })).toHaveCount(0);
+		await expect(queuedRow).toHaveCount(0);
+	});
+
+	test('Parent item is refetched from its library after trashing an attachment and switching library', async ({ page, serverPort }) => {
+		server = await loadFixtureState('desktop-test-user-item-view', serverPort, page, [
+			makeCustomHandler('/api/users/1/items/VR82JUX8/children', testUserChildren),
+			...animalsGroupHandlers,
+		]);
+		const releaseWrites = await holdItemWrites(page);
+		await page.route(url => url.pathname === '/api/users/1/items' && url.searchParams.get('itemKey') === 'VR82JUX8', route => {
+			return route.fulfill({ json: [], headers: { 'Total-Results': '0' } });
+		});
+		const requests = recordApiRequests(page);
+
+		await page.getByRole('tab', { name: 'Attachments' }).click();
+		const attachment = page.locator('.attachment[data-key="MWVZPK6B"]');
+		await attachment.hover();
+		await attachment.getByRole('button', { name: 'Attachment Options' }).click();
+		await page.getByRole('menuitem', { name: 'Delete' }).click();
+		await expect.poll(() => requests.some(r => r.method === 'POST')).toBe(true);
+		await switchToAnimalsGroup(page);
+		releaseWrites();
+		await expect.poll(() => requests.filter(r => r.params.get('itemKey') === 'VR82JUX8').map(r => r.pathname))
+			.toEqual(['/api/users/1/items']);
+	});
+
+	test('Every chunk of a large Move To Trash is sent to its library after switching library', async ({ page, serverPort }) => {
+		server = await loadFixtureState('desktop-test-user-library-view', serverPort, page, [
+			makePaginatedHandler('/api/users/1/items/top', generateLibraryItems()),
+			...animalsGroupHandlers,
+		]);
+		const releaseWrites = await holdItemWrites(page);
+		const requests = recordApiRequests(page);
+		const postedPaths = () => requests.filter(r => r.method === 'POST').map(r => r.pathname);
+
+		// 51 items are written in two chunks, the second once the first is done
+		await page.getByRole('row', { name: 'A comparison of sequential Delaunay' }).click();
+		for(let i = 0; i < 50; i++) {
+			await page.keyboard.press('Shift+ArrowDown');
+		}
+		await page.getByRole('button', { name: 'Move To Trash' }).click();
+		await expect.poll(postedPaths).toEqual(['/api/users/1/items']);
+		await switchToAnimalsGroup(page);
+		releaseWrites();
+		await expect.poll(postedPaths).toEqual(['/api/users/1/items', '/api/users/1/items']);
+	});
+
+	test('Note text typed just before switching library is saved to its library', async ({ page, serverPort }) => {
+		server = await loadFixtureState('desktop-test-user-note-view', serverPort, page, animalsGroupHandlers);
+		await page.route(url => url.pathname === '/api/users/1/items/GNVWD3U4', route => {
+			if(route.request().method() !== 'PATCH') {
+				return route.fallback();
+			}
+			return route.fulfill({ status: 204, headers: { 'Last-Modified-Version': '2000' } });
+		});
+		const requests = recordApiRequests(page);
+		const patches = () => requests.filter(r => r.method === 'PATCH');
+
+		await page.getByRole('tab', { name: 'Notes' }).click();
+		await page.locator('.note').first().click();
+		const editor = page.locator('.rich-editor iframe').contentFrame().locator('[contenteditable="true"]').first();
+		await editor.pressSequentially('Typed before switching');
+		await switchToAnimalsGroup(page);
+
+		await expect.poll(() => patches().some(r => r.body.includes('Typed before switching'))).toBe(true);
+		expect(patches().every(r => r.pathname === '/api/users/1/items/GNVWD3U4')).toBe(true);
+	});
+
+	test('Deleting a colored tag deletes it in its library after switching library', async ({ page, serverPort }) => {
+		server = await loadFixtureState('desktop-test-user-item-view', serverPort, page, [
+			makeCustomHandler('/api/users/1/tags', testUserManageTags, { totalResults: testUserManageTags.length }),
+			...animalsGroupHandlers,
+		]);
+		let releaseColorsWrite;
+		const colorsWriteReleased = new Promise(resolve => { releaseColorsWrite = resolve; });
+		await page.route(url => url.pathname === '/api/users/1/settings/tagColors', async route => {
+			if(route.request().method() === 'GET') {
+				return route.fallback();
+			}
+			await colorsWriteReleased;
+			return route.fulfill({ status: 204, headers: { 'Last-Modified-Version': '2000' } });
+		});
+		await page.route(url => url.pathname === '/api/users/1/tags', route => {
+			if(route.request().method() !== 'DELETE') {
+				return route.fallback();
+			}
+			return route.fulfill({ status: 204, headers: { 'Last-Modified-Version': '2000' } });
+		});
+		const requests = recordApiRequests(page);
+
+		await page.getByRole('button', { name: 'Tag Selector Options' }).click();
+		await page.getByRole('menuitem', { name: 'Manage Tags' }).click();
+		const modal = page.getByRole('dialog', { name: 'Manage Tags' });
+		await modal.getByRole('list', { name: 'Tags' }).getByRole('listitem', { name: 'cute' }).getByRole('button', { name: 'More' }).click();
+		await page.getByRole('menuitem', { name: 'Delete Tag' }).click();
+		// The tag is deleted once its color is removed, which is held until after the switch
+		await expect.poll(() => requests.some(r => r.pathname === '/api/users/1/settings/tagColors' && r.method !== 'GET')).toBe(true);
+		await modal.press('Escape');
+		await expect(modal).not.toBeVisible();
+		await switchToAnimalsGroup(page);
+		releaseColorsWrite();
+
+		await expect.poll(() => requests.filter(r => r.method === 'DELETE').map(r => `${r.pathname}?tag=${r.params.get('tag')}`))
+			.toEqual(['/api/users/1/tags?tag=cute']);
+	});
+
+	for (const { name, getTarget } of [
+		{ name: 'dropped on the item pane', getTarget: page => page.getByRole('tabpanel', { name: 'Attachments' }) },
+		{ name: 'added with Add File', getTarget: page => page.getByLabel('Add File', { exact: true }) },
+	]) {
+		test(`File ${name} just before switching library is added to its library`, async ({ page, serverPort }) => {
+			server = await loadFixtureState('desktop-test-user-item-view', serverPort, page, [
+				makeCustomHandler('/api/users/1/items/VR82JUX8/children', []),
+				...fileAttachmentHandlers,
+				...animalsGroupHandlers,
+			]);
+			await routeFileAttachmentTemplate(page);
+			const requests = recordApiRequests(page);
+
+			await page.getByRole('tab', { name: 'Attachments' }).click();
+			await expect(page.getByText('0 attachments')).toBeVisible();
+			await addFileAndSwitchToAnimalsGroup(page, getTarget(page));
+
+			await expect.poll(() => requests.filter(r => r.method === 'POST').map(r => r.pathname))
+				.toEqual(['/api/users/1/items', '/api/users/1/items/FFIILLEE/file']);
+		});
+	}
+
+	test('File added with Upload File just before switching library is added to its library', async ({ page, serverPort }) => {
+		server = await loadFixtureState('desktop-test-user-library-view', serverPort, page, [
+			...fileAttachmentHandlers,
+			...animalsGroupHandlers,
+		]);
+		await routeFileAttachmentTemplate(page);
+		const requests = recordApiRequests(page);
+
+		await page.getByRole('button', { name: 'New Item' }).click();
+		await addFileAndSwitchToAnimalsGroup(page, page.getByRole('menuitem', { name: 'Upload File' }).locator('input'));
+
+		await expect.poll(() => requests.filter(r => r.method === 'POST').map(r => r.pathname))
+			.toEqual(['/api/users/1/items', '/api/users/1/items/FFIILLEE/file']);
 	});
 
 	for (const { action, response, trigger } of [

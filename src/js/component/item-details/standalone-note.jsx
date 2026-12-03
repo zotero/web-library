@@ -15,8 +15,8 @@ const StandaloneNote = ({ asSections, id, isActive, isReadOnly, ...rest }) => {
 	const item = useSelector(state => get(state, ['libraries', libraryKey, 'items', itemKey], {}));
 	const shouldUseTabs = useSelector(state => state.device.shouldUseTabs);
 
-	const handleNoteChange = useCallback((newContent, key) => {
-		dispatch(updateItem(key, { note: newContent }));
+	const handleNoteChange = useCallback((newContent, key, noteLibraryKey) => {
+		dispatch(updateItem(key, { note: newContent }, noteLibraryKey));
 	}, [dispatch]);
 
 	const handleEditorFocusBack = useCallback(() => {
@@ -41,6 +41,7 @@ const StandaloneNote = ({ asSections, id, isActive, isReadOnly, ...rest }) => {
 				autoresize={ shouldUseTabs ? false : true }
 				id={ item.key }
 				isReadOnly={ isReadOnly }
+				libraryKey={ libraryKey }
 				onChange={ handleNoteChange }
 				onFocusBack={ handleEditorFocusBack }
 				value={ item.note }

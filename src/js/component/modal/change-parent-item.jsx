@@ -75,10 +75,10 @@ const ChangeParentItemModal = () => {
 
 	const changeParentItem = useCallback(async (newParentItem) => {
 		setIsBusy(true);
-		await dispatch(chunkedChangeParentItem(affectedItemKeys, newParentItem))
+		await dispatch(chunkedChangeParentItem(affectedItemKeys, newParentItem, libraryKey))
 		setIsBusy(false);
 		dispatch(toggleModal(null, false));
-	}, [affectedItemKeys, dispatch]);
+	}, [affectedItemKeys, dispatch, libraryKey]);
 
 	const handleSelectItems = useCallback(async () => {
 		await changeParentItem(navState.itemKeys[0])

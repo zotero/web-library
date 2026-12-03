@@ -9,10 +9,13 @@ import { getItemFromCanonicalUrl, parseBase64File } from '../utils';
 import { extensionLookup  } from '../common/mime';
 
 const RichEditor = memo(forwardRef((props, ref) => {
-	const { autoresize, isAttachmentNote = false, id, isReadOnly, onChange, onEdit = noop, onFocusBack, value } = props;
+	const { autoresize, isAttachmentNote = false, id, isReadOnly, libraryKey, onChange, onEdit = noop, onFocusBack, value } = props;
 	const wantsFocus = useRef(false);
 	const editorReady = useRef(false);
 	const lastSeenValue = useRef(value);
+	// Library of the note being edited. Changes made before navigating away are saved after the navigation, so they
+	// can't use the current library.
+	const instanceLibraryKey = useRef(libraryKey);
 
 	const noteEditorURL = useSelector(state => state.config.noteEditorURL);
 	const isTouchOrSmall = useSelector(state => state.device.isTouchOrSmall);
@@ -31,9 +34,9 @@ const RichEditor = memo(forwardRef((props, ref) => {
 
 	// ensure content has actually changed before sending to the API
 	// otherwise we hit https://github.com/zotero/dataserver/issues/81
-	const changeIfDifferent = useCallback((newContent, id) => {
+	const changeIfDifferent = useCallback((newContent, id, noteLibraryKey) => {
 		if (lastSeenValue.current !== newContent) {
-			onChange(newContent, id);
+			onChange(newContent, id, noteLibraryKey);
 		}
 		lastSeenValue.current = newContent;
 	}, [onChange]);
@@ -59,7 +62,7 @@ const RichEditor = memo(forwardRef((props, ref) => {
 		});
 
 		const createdItems = await dispatch(createAttachments(
-			filesData, { linkMode: 'embedded_image', parentItem: parentID })
+			filesData, { linkMode: 'embedded_image', parentItem: parentID, libraryKey: instanceLibraryKey.current })
 		);
 
 		images.forEach((image, index) => {
@@ -93,7 +96,7 @@ const RichEditor = memo(forwardRef((props, ref) => {
 			case 'update':
 				if (!isReadOnly && editorReady.current) {
 					onEdit(event.data?.message.value, event.data?.instanceID);
-					changeIfDifferent(event.data?.message.value, event.data?.instanceID);
+					changeIfDifferent(event.data?.message.value, event.data?.instanceID, instanceLibraryKey.current);
 				}
 				break;
 			case 'subscribe':
@@ -142,6 +145,7 @@ const RichEditor = memo(forwardRef((props, ref) => {
 
 	// handles iframe loaded once, installed on mount, never updated, doesn't need useCallback deps
 	const handleIframeLoaded = useCallback(() => {
+		instanceLibraryKey.current = libraryKey;
 		iframeRef.current.contentWindow.postMessage({
 			action: 'init',
 			instanceID: id,
@@ -193,8 +197,9 @@ const RichEditor = memo(forwardRef((props, ref) => {
 			editorReady.current = false;
 			const lateUpdate = iframeRef.current?.contentWindow?.getDataSync?.(true);
 			if (lateUpdate) {
-				changeIfDifferent(lateUpdate.data.html, lateUpdate.instanceID);
+				changeIfDifferent(lateUpdate.data.html, lateUpdate.instanceID, instanceLibraryKey.current);
 			}
+			instanceLibraryKey.current = libraryKey;
 
 			iframeRef.current.contentWindow.postMessage({
 				action: 'init',
@@ -207,14 +212,14 @@ const RichEditor = memo(forwardRef((props, ref) => {
 				colorScheme
 			}, "*");
 		}
-	}, [id, colorScheme, isAttachmentNote, isReadOnly, changeIfDifferent, previousID, value, wasReadOnly, wasTouchOrSmall, isTouchOrSmall]);
+	}, [id, colorScheme, isAttachmentNote, isReadOnly, changeIfDifferent, libraryKey, previousID, value, wasReadOnly, wasTouchOrSmall, isTouchOrSmall]);
 
 	useLayoutEffect(() => {
 		const storedRef = iframeRef.current;
 		return () => {
 			const lateUpdate = storedRef?.contentWindow?.getDataSync?.(true);
 			if (lateUpdate) {
-				changeIfDifferent(lateUpdate.data.html, lateUpdate.instanceID);
+				changeIfDifferent(lateUpdate.data.html, lateUpdate.instanceID, instanceLibraryKey.current);
 			}
 		}
 	}, []); // eslint-disable-line react-hooks/exhaustive-deps

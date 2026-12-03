@@ -457,8 +457,8 @@ const Attachments = ({ asSections, id, isActive, isReadOnly, ...rest }) => {
 
 	const handleFileInputChange = useCallback(async ev => {
 		const fileData = await getFileData(ev.currentTarget.files[0]);
-		dispatch(createAttachments([fileData], { parentItem: itemKey }));
-	}, [dispatch, itemKey]);
+		dispatch(createAttachments([fileData], { parentItem: itemKey, libraryKey }));
+	}, [dispatch, itemKey, libraryKey]);
 
 	const handleKeyDown = useCallback(ev => {
 		if (ev.key === 'ArrowDown') {

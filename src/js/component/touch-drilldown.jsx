@@ -11,13 +11,14 @@ import { useEditMode } from 'hooks';
 const TouchDrilldown = memo(() => {
 	const dispatch = useDispatch();
 	const attachmentKey = useSelector(state => state.current.attachmentKey);
+	const libraryKey = useSelector(state => state.current.libraryKey);
 	const note = useSelector(state => get(state, [
 		'libraries', state.current.libraryKey, 'items', state.current.noteKey
 	], null));
 	const [isEditing, ] = useEditMode();
 
-	const handleNoteChange = useCallback((content, key) => {
-		dispatch(updateItem(key, { note: content }));
+	const handleNoteChange = useCallback((content, key, noteLibraryKey) => {
+		dispatch(updateItem(key, { note: content }, noteLibraryKey));
 	}, [dispatch]);
 
 	const className = cx({
@@ -39,6 +40,7 @@ const TouchDrilldown = memo(() => {
 				<RichEditor
 					id={ note.key }
 					isReadOnly={ !isEditing }
+					libraryKey={ libraryKey }
 					onChange={ handleNoteChange }
 					value={ note.note }
 				/>

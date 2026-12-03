@@ -27,8 +27,8 @@ const currentDuplicateItem = () => {
 const currentRemoveItemFromCollection = () => {
 	return async (dispatch, getState) => {
 		const state = getState();
-		const { itemKeys, collectionKey } = state.current;
-		return await dispatch(chunkedRemoveFromCollection(itemKeys, collectionKey));
+		const { itemKeys, collectionKey, libraryKey } = state.current;
+		return await dispatch(chunkedRemoveFromCollection(itemKeys, collectionKey, libraryKey));
 	}
 }
 
@@ -51,8 +51,8 @@ const currentCreateItemOfType = (itemType) => {
 const currentAddToCollection = targetCollectionKey => {
 	return async (dispatch, getState) => {
 		const state = getState();
-		const { itemKeys } = state.current;
-		return await dispatch(chunkedAddToCollection(itemKeys, targetCollectionKey));
+		const { itemKeys, libraryKey } = state.current;
+		return await dispatch(chunkedAddToCollection(itemKeys, targetCollectionKey, libraryKey));
 	}
 }
 
@@ -96,7 +96,7 @@ const currentMoveToTrash = () => {
 		const state = getState();
 		const { itemKeys: keys, libraryKey } = state.current;
 		const { itemKeys, collectionKeys } = splitItemAndCollectionKeys(keys, libraryKey, state);
-		const itemsPromise = dispatch(chunkedMoveItemsToTrash(itemKeys));
+		const itemsPromise = dispatch(chunkedMoveItemsToTrash(itemKeys, libraryKey));
 		const collectionsPromise = dispatch(chunkedUpdateCollectionsTrash(collectionKeys, libraryKey, 1));
 		return await Promise.all([itemsPromise, collectionsPromise]);
 	}
@@ -111,7 +111,7 @@ const currentRecoverFromTrash = () => {
 		// unselect items before recovering them to avoid needless request for item details if one item is selected.
 		// Replaces the history entry, so going back skips items that are no longer in the trash.
 		await dispatch(navigate({ items: [], noteKey: null, attachmentKey: null, view: 'item-list' }, false, false, true));
-		const itemsPromise = dispatch(chunkedRecoverItemsFromTrash(itemKeys));
+		const itemsPromise = dispatch(chunkedRecoverItemsFromTrash(itemKeys, libraryKey));
 		const collectionsPromise = dispatch(chunkedUpdateCollectionsTrash(collectionKeys, libraryKey, 0));
 		return await Promise.all([itemsPromise, collectionsPromise]);
 	}
@@ -126,7 +126,7 @@ const currentDeletePermanently = () => {
 		// unselect items before deleting them to avoid needless request for item details if one item is selected.
 		// Replaces the history entry, so going back skips deleted items.
 		await dispatch(navigate({ items: [], noteKey: null, attachmentKey: null, view: 'item-list' }, false, false, true));
-		const itemsPromise = await dispatch(chunkedDeleteItems(itemKeys));
+		const itemsPromise = await dispatch(chunkedDeleteItems(itemKeys, libraryKey));
 		const collectionsPromise = await dispatch(chunkedDeleteCollections(collectionKeys, libraryKey));
 		return await Promise.all([itemsPromise, collectionsPromise]);
 	}

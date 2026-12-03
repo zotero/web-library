@@ -193,7 +193,7 @@ const undoRetrieveMetadata = (itemKey, libraryKey) => {
 			const collections = item.collections;
 			await dispatch(updateItem(originalItemKey, { parentItem: false, title: originalTitle, collections }, libraryKey));
 			await dispatch(renameAttachment(originalItemKey, originalFilename, libraryKey));
-			await dispatch(deleteItem(item));
+			await dispatch(deleteItem(item, libraryKey));
 			dispatch({
 				type: COMPLETE_UNRECOGNIZE_DOCUMENT,
 				itemKey,

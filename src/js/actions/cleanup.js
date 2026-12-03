@@ -6,8 +6,8 @@ const deleteUnusedEmbeddedImages = itemKey => {
 			return null;
 		}
 
-		const state = getState();
-		const item = state.libraries[state.current.libraryKey]?.items[itemKey];
+		const { libraryKey } = getState().current;
+		const item = getState().libraries[libraryKey]?.items[itemKey];
 
 		if (!item || !item.note) {
 			return null;
@@ -15,11 +15,11 @@ const deleteUnusedEmbeddedImages = itemKey => {
 
 		try {
 			const parser = new DOMParser();
-			await dispatch(fetchAllChildItems(item.key));
-			const allChildItemsKeys = getState().libraries[state.current.libraryKey]?.itemsByParent[item.key]?.keys ?? [];
+			await dispatch(fetchAllChildItems(item.key, {}, { current: { libraryKey } }));
+			const allChildItemsKeys = getState().libraries[libraryKey]?.itemsByParent[item.key]?.keys ?? [];
 
 			const embeddedImages = allChildItemsKeys
-				.map(cik => getState().libraries[state.current.libraryKey]?.items[cik])
+				.map(cik => getState().libraries[libraryKey]?.items[cik])
 				.filter(ci => ci && ci.linkMode === 'embedded_image')
 
 			const doc = parser.parseFromString(item.note, 'text/html');
@@ -30,7 +30,7 @@ const deleteUnusedEmbeddedImages = itemKey => {
 				.filter(ci => !presentKeys.includes(ci.key))
 				.map(ci => ci.key);
 
-			dispatch(chunkedDeleteItems(redundantEmbeddedImageKeys));
+			dispatch(chunkedDeleteItems(redundantEmbeddedImageKeys, libraryKey));
 		} catch {
 			console.warn(`Failed to cleanup embededed images on item ${item.key}`);
 		}

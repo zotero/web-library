@@ -264,6 +264,7 @@ const AttachmentDetails = ({ attachmentKey, isReadOnly, onEditorFocusBack }) => 
 					id={ attachment.key }
 					isAttachmentNote={ true }
 					isReadOnly={ true }
+					libraryKey={ libraryKey }
 					value={ attachment.note }
 					onChange={ noop }
 					onFocusBack={ handleEditorFocusBack }

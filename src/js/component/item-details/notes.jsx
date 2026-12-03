@@ -223,9 +223,9 @@ const Notes = ({ asSections, id, isActive, isReadOnly, ...rest }) => {
 		noteKeyToAutoDelete.current = null;
 	}, []);
 
-	const handleChangeNote = useCallback((newContent, key) => {
+	const handleChangeNote = useCallback((newContent, key, libraryKey) => {
 		noteKeyToAutoDelete.current = null;
-		dispatch(updateItem(key, { note: newContent }));
+		dispatch(updateItem(key, { note: newContent }, libraryKey));
 	}, [dispatch]);
 
 	const handleSelect = useCallback(note => {
@@ -434,6 +434,7 @@ const Notes = ({ asSections, id, isActive, isReadOnly, ...rest }) => {
 				<RichEditor
 					id={ noteKey }
 					isReadOnly={ isReadOnly }
+					libraryKey={ libraryKey }
 					onChange={ handleChangeNote }
 					onEdit={ handleEditNote }
 					onFocusBack={ handleEditorFocusBack }

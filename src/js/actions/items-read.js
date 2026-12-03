@@ -327,7 +327,8 @@ const fetchAllChildItems = (itemKey, queryOptions = {}, overrides) => {
 
 		await dispatch(fetchItems('CHILD_ITEMS', { itemKey }, { ...queryOptions, start: pointer, limit }, overrides));
 		const state = getState();
-		const totalResults = state.libraries[state.current.libraryKey]?.itemsByParent[itemKey]?.totalResults ?? 0;
+		const { libraryKey } = overrides && 'current' in overrides ? overrides.current : state.current;
+		const totalResults = state.libraries[libraryKey]?.itemsByParent[itemKey]?.totalResults ?? 0;
 		const requests = [];
 		pointer += limit;
 

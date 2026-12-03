@@ -11,6 +11,7 @@ const UploadAction = () => {
 	const uploadFileId = useId();
 	const fileInputRef = useRef(null);
 	const collectionKey = useSelector(state => state.current.collectionKey);
+	const libraryKey = useSelector(state => state.current.libraryKey);
 
 	const handleUploadClick = useCallback(ev => {
 		if (ev.currentTarget === ev.target) {
@@ -23,8 +24,8 @@ const UploadAction = () => {
 		const target = ev.currentTarget; // persist, or it will be nullified after await
 		const filesData = await getFilesData(Array.from(ev.currentTarget.files));
 		target.value = ''; // clear the invisible input so that onChange is triggered even if the same file is selected again
-		dispatch(createAttachments(filesData, { collection: collectionKey }));
-	}, [collectionKey, dispatch]);
+		dispatch(createAttachments(filesData, { collection: collectionKey, libraryKey }));
+	}, [collectionKey, dispatch, libraryKey]);
 
 	return (
 		<DropdownItem

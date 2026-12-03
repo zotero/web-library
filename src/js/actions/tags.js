@@ -208,11 +208,11 @@ const filterTags = tagsSearchString => {
 	}
 }
 
-const deleteTags = (tags) => {
+const deleteTags = (tags, libraryKey = null) => {
 	return async(dispatch, getState) => {
 		const state = getState();
 		const config = state.config;
-		const { libraryKey } = state.current;
+		libraryKey = libraryKey ?? state.current.libraryKey;
 		const version = state.libraries[libraryKey].sync.version;
 
 		dispatch({
@@ -246,10 +246,9 @@ const deleteTags = (tags) => {
 	}
 }
 
-const updateTagColors = newTagColors => {
+const updateTagColors = (newTagColors, libraryKey = null) => {
 	return async(dispatch, getState) => {
-		const state = getState();
-		const libraryKey = state.current.libraryKey;
+		libraryKey = libraryKey ?? getState().current.libraryKey;
 
 		if(Array.isArray(newTagColors)) {
 			// In web library <=v1.0.35, in some scenarios, it was possible to create entry with a
@@ -267,10 +266,10 @@ const updateTagColors = newTagColors => {
 	}
 }
 
-const removeTagColor = tag => {
+const removeTagColor = (tag, libraryKey = null) => {
 	return async(dispatch, getState) => {
 		const state = getState();
-		const libraryKey = state.current.libraryKey;
+		libraryKey = libraryKey ?? state.current.libraryKey;
 		const oldTagColors = state.libraries[libraryKey].tagColors?.value;
 		const newTagColors = [...(oldTagColors ?? [])].filter(t => t.name !== tag);
 		if((oldTagColors?.length ?? 0) === newTagColors.length) {
@@ -278,14 +277,15 @@ const removeTagColor = tag => {
 			return;
 		}
 
-		return await dispatch(updateTagColors(newTagColors));
+		return await dispatch(updateTagColors(newTagColors, libraryKey));
 	}
 }
 
 const removeColorAndDeleteTag = tag => {
-	return async(dispatch) => {
-		await dispatch(removeTagColor(tag));
-		return await dispatch(deleteTags([tag]));
+	return async(dispatch, getState) => {
+		const { libraryKey } = getState().current;
+		await dispatch(removeTagColor(tag, libraryKey));
+		return await dispatch(deleteTags([tag], libraryKey));
 	}
 }
 

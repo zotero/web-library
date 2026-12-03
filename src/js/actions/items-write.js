@@ -83,9 +83,8 @@ import {
 } from '../constants/actions';
 
 
-const postItemsMultiPatch = async (getState, multiPatch, libraryKey = null) => {
+const postItemsMultiPatch = async (getState, multiPatch, libraryKey) => {
 	const state = getState();
-	libraryKey = libraryKey ?? state.current.libraryKey;
 	const config = state.config;
 	const version = state.libraries[libraryKey].sync.version;
 	const response = await api(config.apiKey, config.apiConfig)
@@ -268,10 +267,9 @@ const createItem = (properties, libraryKey) => {
 	};
 }
 
-const deleteItem = item => {
+const deleteItem = (item, libraryKey = null) => {
 	return async (dispatch, getState) => {
-		const state = getState();
-		const { libraryKey } = state.current;
+		libraryKey = libraryKey ?? getState().current.libraryKey;
 		const config = getState().config;
 
 		dispatch({
@@ -782,9 +780,9 @@ const queueRenameAttachment = (itemKey, filename, libraryKey, { resolve, reject,
 
 
 // TODO: Merge `moveItemsToTrash` and `recoverItemsFromTrash` into `updateItemsTrash` (+ matching queue fn). See `updateCollectionsTrash` for reference.
-const moveItemsToTrash = itemKeys => {
+const moveItemsToTrash = (itemKeys, libraryKey = null) => {
 	return async (dispatch, getState) => {
-		const { libraryKey } = getState().current;
+		libraryKey = libraryKey ?? getState().current.libraryKey;
 		const id = requestTracker.id++;
 
 		dispatch({
@@ -817,7 +815,7 @@ const queueMoveItemsToTrash = (itemKeys, libraryKey, id, resolve, reject) => {
 			});
 
 			try {
-				const { response, itemKeys, ...itemsData } = await postItemsMultiPatch(getState, multiPatch);
+				const { response, itemKeys, ...itemsData } = await postItemsMultiPatch(getState, multiPatch, libraryKey);
 
 				const affectedParentItemKeys = itemKeys
 					.map(ik => get(state, ['libraries', libraryKey, 'items', ik, 'parentItem']))
@@ -839,7 +837,7 @@ const queueMoveItemsToTrash = (itemKeys, libraryKey, id, resolve, reject) => {
 				});
 
 				if(affectedParentItemKeys.length > 0) {
-					dispatch(fetchItemsByKeys(affectedParentItemKeys));
+					dispatch(fetchItemsByKeys(affectedParentItemKeys, {}, { current: { libraryKey } }));
 				}
 				if(partialError) {
 					reject(partialError);
@@ -863,9 +861,9 @@ const queueMoveItemsToTrash = (itemKeys, libraryKey, id, resolve, reject) => {
 	};
 }
 
-const recoverItemsFromTrash = itemKeys => {
+const recoverItemsFromTrash = (itemKeys, libraryKey = null) => {
 	return async (dispatch, getState) => {
-		const { libraryKey } = getState().current;
+		libraryKey = libraryKey ?? getState().current.libraryKey;
 		const id = requestTracker.id++;
 
 		dispatch({
@@ -898,7 +896,7 @@ const queueRecoverItemsFromTrash = (itemKeys, libraryKey, id, resolve, reject) =
 			});
 
 			try {
-				const { response, itemKeys, ...itemsData } = await postItemsMultiPatch(getState, multiPatch);
+				const { response, itemKeys, ...itemsData } = await postItemsMultiPatch(getState, multiPatch, libraryKey);
 
 				const affectedParentItemKeys = itemKeys
 					.map(ik => get(state, ['libraries', libraryKey, 'items', ik, 'parentItem']))
@@ -919,7 +917,7 @@ const queueRecoverItemsFromTrash = (itemKeys, libraryKey, id, resolve, reject) =
 					...itemsData,
 				});
 				if(affectedParentItemKeys.length > 0) {
-					dispatch(fetchItemsByKeys(affectedParentItemKeys));
+					dispatch(fetchItemsByKeys(affectedParentItemKeys, {}, { current: { libraryKey } }));
 				}
 				if(partialError) {
 					reject(partialError);
@@ -1028,9 +1026,9 @@ const queueToggleTagOnItems = (itemKeys, libraryKey, tagsToToggle, toggleAction,
 	};
 }
 
-const addToCollection = (itemKeys, collectionKey) => {
+const addToCollection = (itemKeys, collectionKey, libraryKey = null) => {
 	return async (dispatch, getState) => {
-		const { libraryKey } = getState().current;
+		libraryKey = libraryKey ?? getState().current.libraryKey;
 		const id = requestTracker.id++;
 
 		dispatch({
@@ -1387,9 +1385,9 @@ const queueStoreRelationInSource = (itemKeys, targetItemKeys, sourceLibraryKey, 
 	};
 }
 
-const removeFromCollection = (itemKeys, collectionKey) => {
+const removeFromCollection = (itemKeys, collectionKey, libraryKey = null) => {
 	return async (dispatch, getState) => {
-		const { libraryKey } = getState().current;
+		libraryKey = libraryKey ?? getState().current.libraryKey;
 		const id = requestTracker.id++;
 
 		dispatch({
@@ -1534,10 +1532,10 @@ const addRelatedItems = (itemKey, relatedItemKeys) => {
 	};
 }
 
-const changeParentItem = (itemKeys, newParentItem) => {
+const changeParentItem = (itemKeys, newParentItem, libraryKey = null) => {
 	return async (dispatch, getState) => {
 		const state = getState();
-		const { libraryKey } = state.current;
+		libraryKey = libraryKey ?? state.current.libraryKey;
 		const multiPatch = itemKeys.map(key => {
 			const patch = { key, parentItem: newParentItem };
 			if (newParentItem === false) {
@@ -1831,10 +1829,11 @@ const createAttachments = (filesData, { linkMode = 'imported_file', collection =
 	}
 }
 
-const createAttachmentsFromDropped = (droppedFiles, ...rest) => {
-	return async dispatch => {
+const createAttachmentsFromDropped = (droppedFiles, options = {}) => {
+	return async (dispatch, getState) => {
+		const libraryKey = options.libraryKey ?? getState().current.libraryKey;
 		const filesData = await getFilesData(droppedFiles);
-		return await dispatch(createAttachments(filesData, ...rest));
+		return await dispatch(createAttachments(filesData, { ...options, libraryKey }));
 	}
 }
 
