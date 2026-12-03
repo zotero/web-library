@@ -647,6 +647,89 @@ test.describe('Desktop Interaction', () => {
 		await expect(trashButton).toBeDisabled();
 	});
 
+	for (const { action, response, trigger } of [
+		{ action: 'Move To Trash', response: testUserTrashItem, trigger: page => page.getByRole('button', { name: 'Move To Trash' }).click() },
+		{ action: 'pressing Delete', response: testUserTrashItem, trigger: page => page.keyboard.press('Delete') },
+		{ action: 'Remove From Collection', response: testUserRemoveItemFromCollection, trigger: page => page.getByRole('button', { name: 'Remove From Collection' }).click() },
+	]) {
+		test(`Going back after ${action} returns to the item selected before`, async ({ page, serverPort }) => {
+			server = await loadFixtureState('desktop-test-user-item-view', serverPort, page, [
+				makeWriteHandler('/api/users/1/items', 'POST', response),
+			]);
+			const previousRow = page.getByRole('row', { name: 'Understanding dogs' });
+			const removedRow = page.getByRole('row', { name: 'Effects of diet restriction on life span and age-related changes in dogs' });
+			await previousRow.click();
+			await expect(previousRow).toHaveAttribute('aria-selected', 'true');
+			await removedRow.click();
+			await expect(removedRow).toHaveAttribute('aria-selected', 'true');
+
+			await trigger(page);
+			await expect(removedRow).toHaveCount(0);
+
+			await page.goBack();
+			await expect(previousRow).toHaveAttribute('aria-selected', 'true');
+		});
+	}
+
+	test('Going back after deleting the current collection returns to the collection shown before', async ({ page, serverPort }) => {
+		server = await loadFixtureState('desktop-test-user-item-view', serverPort, page);
+		await page.route(url => url.pathname === '/api/users/1/collections', route => {
+			if(route.request().method() !== 'POST') {
+				return route.fallback();
+			}
+			const patches = route.request().postDataJSON();
+			return route.fulfill({
+				contentType: 'application/json',
+				headers: { 'Last-Modified-Version': '1000001' },
+				body: JSON.stringify({
+					success: Object.fromEntries(patches.map((patch, index) => [index, patch.key])),
+					successful: Object.fromEntries(patches.map((patch, index) => [index, { key: patch.key, version: 1000001, data: patch }])),
+					unchanged: {},
+					failed: {},
+				}),
+			});
+		});
+		const aiNode = page.locator('[data-collection-key="I6WUED2Y"]');
+		const dogsNode = page.locator('[data-collection-key="WTTJ2J56"]');
+		await aiNode.click();
+		await expect(aiNode).toHaveAttribute('aria-selected', 'true');
+		await dogsNode.click();
+		await expect(dogsNode).toHaveAttribute('aria-selected', 'true');
+
+		await dogsNode.getByRole('button', { name: 'More' }).click();
+		await page.getByRole('menuitem', { name: 'Delete' }).click();
+		await expect(dogsNode).toHaveCount(0);
+
+		await page.goBack();
+		await expect(aiNode).toHaveAttribute('aria-selected', 'true');
+		await expect(dogsNode).toHaveCount(0);
+	});
+
+	test('Going back after a redirect from a missing collection does not return to it', async ({ page, serverPort }) => {
+		server = await getServer('desktop-test-user-library-view', serverPort);
+		await page.goto(`http://localhost:${serverPort}/testuser/library`);
+		await waitForLoad(page);
+		await page.goto(`http://localhost:${serverPort}/testuser/collections/ZZZZZZZZ`);
+		await waitForLoad(page);
+		await expect(page).toHaveURL(/\/testuser\/library$/);
+
+		await page.goBack();
+		await expect(page).toHaveURL(/\/testuser\/library$/);
+		await expect(page.getByRole('row', { name: 'A comparison of sequential Delaunay' })).toBeVisible();
+	});
+
+	test('Going back after a redirect from a child item to its parent does not return to the child item', async ({ page, serverPort }) => {
+		server = await getServer('desktop-test-user-attachment-in-collection-view', serverPort);
+		await page.goto(`http://localhost:${serverPort}/testuser/library`);
+		await waitForLoad(page);
+		await page.goto(`http://localhost:${serverPort}/testuser/items/37V7V4NT`);
+		await waitForLoad(page);
+		await expect(page).toHaveURL(/\/testuser\/items\/3JCLFUG4\/attachment\/37V7V4NT\/item-details$/);
+
+		await page.goBack();
+		await expect(page).toHaveURL(/\/testuser\/library$/);
+	});
+
 	test('Delete Permanently removes the selected items when one was never fetched', async ({ page, serverPort }) => {
 		const errors = [];
 		page.on('pageerror', error => errors.push(error.message));

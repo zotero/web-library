@@ -15,14 +15,18 @@ const useItemActionHandlers = () => {
 		dispatch(currentAddToCollectionModal());
 	}, [dispatch]);
 
+	// The items leave the current view, so the selection is cleared. Replaces the history entry, so going back
+	// skips them.
 	const handleRemoveFromCollection = useCallback(async () => {
 		await dispatch(currentRemoveItemFromCollection());
-		dispatch(triggerSelectMode(false, true));
+		dispatch(navigate({ items: [], noteKey: null, attachmentKey: null }, false, false, true));
+		dispatch(triggerSelectMode(false));
 	}, [dispatch]);
 
 	const handleTrash = useCallback(async () => {
 		await dispatch(currentMoveToTrash());
-		dispatch(triggerSelectMode(false, true));
+		dispatch(navigate({ items: [], noteKey: null, attachmentKey: null }, false, false, true));
+		dispatch(triggerSelectMode(false));
 	}, [dispatch]);
 
 	const handlePermanentlyDelete = useCallback(async () => {

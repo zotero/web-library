@@ -135,6 +135,26 @@ test.describe('Item Options in item details', () => {
 		await expect(page.locator('.message.error')).toHaveCount(0);
 	});
 
+	test('Going back after Move To Trash does not return to the trashed item', async ({ page, serverPort }) => {
+		server = await loadFixtureState('mobile-test-user-item-list-view', serverPort, page, [
+			makeCustomHandler('/api/users/1/items/VR82JUX8/children', []),
+		]);
+		const writes = await routeItemsWrite(page);
+		const title = 'Effects of diet restriction on life span and age-related changes in dogs';
+		const heading = page.getByRole('heading', { name: title });
+
+		await page.getByRole('listitem').filter({ hasText: title }).tap();
+		await expect(heading).toBeVisible();
+		const menu = await openItemOptions(page);
+		await menu.getByRole('menuitem', { name: 'Move To Trash' }).tap();
+		await expect.poll(() => writes).toEqual([[{ key: 'VR82JUX8', deleted: 1 }]]);
+		await expect(heading).not.toBeVisible();
+
+		await page.goBack();
+		await expect(page).toHaveURL(/\/collections\/WTTJ2J56\/item-list$/);
+		await expect(heading).not.toBeVisible();
+	});
+
 	test('offers only read actions in a read-only library', async ({ page, serverPort }) => {
 		server = await loadFixtureState('mobile-test-user-item-details-view', serverPort, page, [], readOnly);
 

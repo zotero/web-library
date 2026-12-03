@@ -385,11 +385,12 @@ const DotMenu = memo(props => {
 		const isCurrentCollectionTrashed = currentLibraryKey === parentLibraryKey &&
 			[currentCollectionKey, ...getParents(currentCollectionKey)].includes(collection.key);
 
+		// replace, so that going back does not return to the trashed collection
 		if(isCurrentCollectionTrashed) {
 			if(collection.parentCollection) {
-				dispatch(navigate({ library: currentLibraryKey, collection: collection.parentCollection }, true));
+				dispatch(navigate({ library: currentLibraryKey, collection: collection.parentCollection }, true, false, true));
 			} else {
-				dispatch(navigate({ library: currentLibraryKey }, true));
+				dispatch(navigate({ library: currentLibraryKey }, true, false, true));
 			}
 		}
 	}, [dispatch, focusBySelector, collection, getParents, parentLibraryKey, currentLibraryKey, currentCollectionKey]);

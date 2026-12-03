@@ -23,10 +23,11 @@ const ItemOptions = () => {
 		setIsOpen(isOpen => !isOpen);
 	}, []);
 
-	// The item leaves the current view, so item details return to the list
+	// The item leaves the current view, so item details return to the list. Replaces the history entry, so going
+	// back skips the item.
 	const handleLeavingAction = useCallback(action => {
 		dispatch(action());
-		dispatch(navigate({ items: [], view: 'item-list' }));
+		dispatch(navigate({ items: [], view: 'item-list' }, false, false, true));
 	}, [dispatch]);
 
 	const handleAddToCollectionClick = useCallback(() => {

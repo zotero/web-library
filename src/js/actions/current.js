@@ -140,7 +140,8 @@ const currentTrashOrDelete = () => {
 			return await dispatch(currentDeletePermanently());
 		} else {
 			const trashPromise = dispatch(currentMoveToTrash());
-			dispatch(navigate({ items: [], noteKey: null, attachmentKey: null }));
+			// Replaces the history entry, so going back skips the trashed items
+			dispatch(navigate({ items: [], noteKey: null, attachmentKey: null }, false, false, true));
 			return await trashPromise;
 		}
 	}

@@ -43,10 +43,11 @@ const ItemDetails = props => {
 
 	useEffect(() => {
 		if(shouldRedirectToParentItem) {
+			// replace, so that going back does not return to the child item and redirect here again
 			dispatch(navigate({
 				items: [item.parentItem],
 				[item.itemType === 'note' ? 'noteKey' : 'attachmentKey']: item.key,
-			}));
+			}, false, false, true));
 		}
 	}, [dispatch, shouldRedirectToParentItem, item]);
 

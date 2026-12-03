@@ -76,13 +76,15 @@ describe('Unexpected URL', () => {
 
 	test(`Should redirect if URL contains invalid collection key`, async () => {
 		const pushStateSpy = jest.spyOn(window.history, "pushState");
+		const replaceStateSpy = jest.spyOn(window.history, "replaceState");
 		window.jsdom.reconfigure({ url: 'http://localhost/testuser/collections/12345678' });;
 		renderWithProviders(<MainZotero />, { preloadedState: minState });
 		expect(screen.getByRole('img', { name: 'Loading' })).toBeInTheDocument();
 		await screen.findByRole('grid', { name: 'items' });
 
-		expect(pushStateSpy).toHaveBeenCalledTimes(1);
-		expect(pushStateSpy).toHaveBeenCalledWith({}, '', '/testuser/library');
+		expect(replaceStateSpy).toHaveBeenCalledTimes(1);
+		expect(replaceStateSpy).toHaveBeenCalledWith({}, '', '/testuser/library');
+		expect(pushStateSpy).not.toHaveBeenCalled();
 	});
 
 	test(`Shouldn't change URL when opening another library`, async () => {

@@ -189,7 +189,8 @@ const redirectIfCollectionNotFound = () => {
 
 		if (collectionKey !== null && dataObjects !== null && !(collectionKey in dataObjects)) {
 			process.env.NODE_ENV === 'development' && console.warn(`Collection ${collectionKey} not found in library ${libraryKey}`);
-			dispatch(navigate({ library: libraryKey, view: 'library' }, true));
+			// replace, so that going back does not return to the missing collection
+			dispatch(navigate({ library: libraryKey, view: 'library' }, true, false, true));
 		}
 	}
 }
