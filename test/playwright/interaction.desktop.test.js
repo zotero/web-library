@@ -730,6 +730,23 @@ test.describe('Desktop Interaction', () => {
 		await expect(page).toHaveURL(/\/testuser\/library$/);
 	});
 
+	for (const { name, path, redirect } of [
+		{ name: 'reader without an item', path: '/testuser/reader', redirect: /\/testuser\/item-list$/ },
+		{ name: 'reader for a parent item to its best attachment', path: '/testuser/items/G5I8928Z/reader', redirect: /\/testuser\/items\/G5I8928Z\/attachment\/[A-Z0-9]{8}\/reader$/ },
+		{ name: 'reader for an item without attachments to item details', path: '/testuser/items/WHSKZHSN/reader', redirect: /\/testuser\/items\/WHSKZHSN\/item-details$/ },
+	]) {
+		test(`Going back after a redirect from ${name} does not return to the reader`, async ({ page, serverPort }) => {
+			server = await getServer('desktop-test-user-library-view', serverPort);
+			await page.goto(`http://localhost:${serverPort}/testuser/library`);
+			await waitForLoad(page);
+			await page.goto(`http://localhost:${serverPort}${path}`);
+			await expect(page).toHaveURL(redirect);
+
+			await page.goBack();
+			await expect(page).toHaveURL(/\/testuser\/library$/);
+		});
+	}
+
 	test('Delete Permanently removes the selected items when one was never fetched', async ({ page, serverPort }) => {
 		const errors = [];
 		page.on('pageerror', error => errors.push(error.message));

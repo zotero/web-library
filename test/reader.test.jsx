@@ -89,6 +89,7 @@ describe('Reader', () => {
 		delete window.location;
 		window.jsdom.reconfigure({ url: 'http://localhost/testuser/items/KBFTPTI4/reader' });
 		const pushStateSpy = jest.spyOn(window.history, "pushState");
+		const replaceStateSpy = jest.spyOn(window.history, "replaceState");
 
 		let requestedAttachmentChildItems = false;
 		let requestedTpl = false;
@@ -126,8 +127,9 @@ describe('Reader', () => {
 
 		// URL has changed and child items for the correct attachment have been requested
 		expect(requestedAttachmentChildItems).toBe(true);
-		expect(pushStateSpy).toHaveBeenCalledTimes(1);
-		expect(pushStateSpy).toHaveBeenCalledWith({}, '', '/testuser/items/KBFTPTI4/attachment/N2PJUHD6/reader');
+		expect(replaceStateSpy).toHaveBeenCalledTimes(1);
+		expect(replaceStateSpy).toHaveBeenCalledWith({}, '', '/testuser/items/KBFTPTI4/attachment/N2PJUHD6/reader');
+		expect(pushStateSpy).not.toHaveBeenCalled();
 
 		const iframe = container.querySelector('iframe');
 		let readerConfig;
@@ -145,6 +147,36 @@ describe('Reader', () => {
 		await waitForPosition();
 		expect(requestedTpl).toBe(true);
 		expect(postedAnnotation).toBe(true);
+	});
+
+	test('Redirects to item details in a public user library, replacing the history entry', async () => {
+		delete window.location;
+		window.jsdom.reconfigure({ url: 'http://localhost/otheruser/items/N2PJUHD6/reader' });
+		const pushStateSpy = jest.spyOn(window.history, "pushState");
+		const replaceStateSpy = jest.spyOn(window.history, "replaceState");
+		const requested = [];
+		server.use(
+			http.get('https://api.zotero.org/users/2/*', ({ request }) => {
+				requested.push(new URL(request.url).pathname);
+				return HttpResponse.json([], { headers: { 'Total-Results': '0' } });
+			}),
+		);
+		const publicUserLibrary = {
+			id: '2', key: 'u2', slug: 'otheruser', name: 'Other User', isMyLibrary: false, isReadOnly: true,
+			isExternal: true, isPublic: true,
+		};
+		const publicUserState = {
+			...state,
+			config: { ...state.config, libraries: [...state.config.libraries, publicUserLibrary] },
+		};
+
+		renderWithProviders(<MainZotero />, { preloadedState: publicUserState });
+
+		await waitFor(() => expect(replaceStateSpy).toHaveBeenCalled());
+		expect(replaceStateSpy).toHaveBeenNthCalledWith(1, {}, '', '/otheruser/items/N2PJUHD6/item-details');
+		expect(pushStateSpy).not.toHaveBeenCalled();
+		// let the item details view finish loading, so that no request outlives the test
+		await waitFor(() => expect(requested).toEqual(expect.arrayContaining(['/users/2/items', '/users/2/collections', '/users/2/items/top/tags'])));
 	});
 
 	test('Update item that server is still creating', async () => {

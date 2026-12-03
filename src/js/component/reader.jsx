@@ -489,7 +489,7 @@ const Reader = () => {
 	// fetch attachment item details or redirect if invalid URL
 	useEffect(() => {
 		if(!attachmentKey) {
-			dispatch(navigate({ items: null, attachmentKey: null, noteKey: null, view: 'item-list' }));
+			dispatch(navigate({ items: null, attachmentKey: null, noteKey: null, view: 'item-list' }, false, false, true));
 		}
 		if (attachmentKey && !attachmentItem) {
 			dispatch(fetchItemDetails(attachmentKey));
@@ -501,8 +501,8 @@ const Reader = () => {
 		if (libraryKey !== userLibraryKey && libraryKey.startsWith('u')) {
 			// Opening reader for an item in a public user library is not supported.
 			// It cannot work because API does not include 'enclosure' link for attachments in public user libraries.
-			// Redirect to item details instead.
-			dispatch(navigate({ view: 'item-details', location: null }));
+			// Redirect to item details instead, replacing the history entry so that going back does not redirect again.
+			dispatch(navigate({ view: 'item-details', location: null }, false, false, true));
 		}
 	}, [dispatch, libraryKey, userLibraryKey]);
 
@@ -577,14 +577,15 @@ const Reader = () => {
 		// item is reader compatible if it is an attachment, has a supported content type, and has an enclosure link
 		const isCompatible = (attachmentItem?.itemType === 'attachment' && Object.keys(READER_CONTENT_TYPES).includes(attachmentItem?.contentType) && attachmentItem?.[Symbol.for('links')]?.enclosure);
 		if (attachmentItem && !prevAttachmentItem && !isCompatible) {
-			// item the URL points to is not a compatible attachment. We can try to navigate to the best attachment
+			// item the URL points to is not a compatible attachment. We can try to navigate to the best attachment.
+			// Both redirects replace the history entry, so that going back does not redirect again.
 			const bestAttachment = attachmentItem?.[Symbol.for('links')]?.attachment;
 			const bestAttachmentKey = bestAttachment ? getItemFromApiUrl(bestAttachment.href) : null;
 			if (bestAttachmentKey) {
-				dispatch(navigate({ items: attachmentItem.key, attachmentKey: bestAttachmentKey }));
+				dispatch(navigate({ items: attachmentItem.key, attachmentKey: bestAttachmentKey }, false, false, true));
 			} else {
 				// best attachment not found, redirect to item details
-				dispatch(navigate({ view: 'item-details', location: null }));
+				dispatch(navigate({ view: 'item-details', location: null }, false, false, true));
 			}
 		} else if (!state.isRouteConfirmed && attachmentItem !== !prevAttachmentItem && isCompatible) {
 			dispatchState({ type: 'ROUTE_CONFIRMED' });
