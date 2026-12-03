@@ -131,7 +131,7 @@ const BoxFieldInput = memo(props => {
 		options: field.options || null,
 		placeholder: field.placeholder || null,
 		selectOnFocus: !isForm,
-		value: field.value || '',
+		value: (field.isReadOnly && field.display) || field.value || '',
 		id,
 		className: cx({
 			'form-control': isForm,

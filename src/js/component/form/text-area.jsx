@@ -13,9 +13,9 @@ const NATIVE_INPUT_PROPS = ['autoComplete', 'autoFocus', 'cols', 'disabled', 'fo
 'tabIndex', 'wrap'];
 
 const TextAreaInput = memo(forwardRef((props, ref) => {
-	const { className, inputGroupClassName, isBusy, value: initialValue, isSingleLine, onBlur = noop,
-		onFocus = noop, onCancel = noop, onChange = noop, onCommit = noop, onKeyDown = noop,
-		onKeyUp = noop, selectOnFocus, resize, ...rest } = props;
+	const { className, inputGroupClassName, isBusy, isDisabled, isReadOnly, value: initialValue,
+		isSingleLine, onBlur = noop, onFocus = noop, onCancel = noop, onChange = noop, onCommit = noop,
+		onKeyDown = noop, onKeyUp = noop, selectOnFocus, resize, ...rest } = props;
 	const isTouchOrSmall = useSelector(state => state.device.isTouchOrSmall);
 	const [value, setValue] = useState(initialValue);
 	const prevInitialValue = usePrevious(initialValue);
@@ -106,11 +106,13 @@ const TextAreaInput = memo(forwardRef((props, ref) => {
 	const textarea = (
 		<textarea
 			className={ className }
+			disabled={ isDisabled }
 			onBlur={ handleBlur }
 			onChange={ handleChange }
 			onFocus={ handleFocus }
 			onKeyUp={ onKeyUp }
 			onKeyDown={ handleKeyDown }
+			readOnly={ isReadOnly }
 			ref={ input }
 			value={ value }
 			{ ...pick(rest, NATIVE_INPUT_PROPS) }

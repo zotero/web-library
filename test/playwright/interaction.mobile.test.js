@@ -269,4 +269,29 @@ test.describe('Mobile Interaction', () => {
 
 		await expect(page.locator('.info .metadata-list').getByRole('listitem', { name: 'Case Name', exact: true })).toBeVisible();
 	});
+
+	test('Item details in edit mode shows Date Added and Date Modified as read-only local dates', async ({ page, serverPort }) => {
+		server = await loadFixtureState('mobile-test-user-item-details-view-edit', serverPort, page);
+
+		const fields = page.locator('.info .metadata-list');
+		const dateAdded = fields.getByRole('textbox', { name: 'Date Added', exact: true });
+		const dateModified = fields.getByRole('textbox', { name: 'Date Modified', exact: true });
+		await expect(dateAdded).toHaveValue('1/13/2023, 5:58:57 AM');
+		await expect(dateAdded).toBeDisabled();
+		await expect(dateModified).toHaveValue('1/17/2023, 10:30:17 AM');
+		await expect(dateModified).toBeDisabled();
+	});
+
+	test('Attachment drilldown in edit mode shows Date Modified as a read-only local date', async ({ page, serverPort }) => {
+		server = await loadFixtureState('mobile-test-user-item-details-view-edit', serverPort, page);
+
+		const row = page.locator('.attachment[data-key="37V7V4NT"]');
+		await row.scrollIntoViewIfNeeded();
+		await row.tap();
+		await expect(page).toHaveURL(/\/attachment\/37V7V4NT\//);
+
+		const dateModified = page.locator('.touch-details-drilldown').getByRole('textbox', { name: 'Date Modified', exact: true });
+		await expect(dateModified).toHaveValue('1/13/2023, 6:00:19 AM');
+		await expect(dateModified).toBeDisabled();
+	});
 });
