@@ -24,7 +24,7 @@
     "prebuild": "npm run clean -s && mkdir -p build/static/web-library/ && mkdir -p build/",
     "clean": "rimraf build",
     "clean:data": "rimraf data",
-    "clean:static": "rimraf tmp src/static/fonts src/static/note-editor src/static/reader src/static/pdf-worker src/static/citeproc.js",
+    "clean:static": "rimraf tmp src/static/fonts src/static/note-editor src/static/reader src/static/pdf-worker src/static/js/citeproc.js",
     "clean:depbuild": "rimraf modules/reader/build modules/reader/locales modules/pdf-worker/build modules/note-editor/build modules/note-editor/locales",
     "clean:all": "run-p clean clean:data clean:static clean:depbuild",
     "purge:submodules": "rimraf modules && git submodule update --init --recursive",
