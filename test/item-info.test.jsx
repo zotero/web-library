@@ -21,6 +21,13 @@ import testUserUpdateItemType from './fixtures/response/test-user-update-item-ty
 
 const state = JSONtoState(stateRaw);
 
+const makeStateWithURL = url => {
+	const raw = JSON.parse(JSON.stringify(stateRaw));
+	raw.libraries.u1.items.VR82JUX8.url = url;
+	raw.libraries.u1.dataObjects.VR82JUX8.url = url;
+	return JSONtoState(raw);
+};
+
 describe('Item info', () => {
 	const handlers = [];
 	const server = setupServer(...handlers)
@@ -51,6 +58,25 @@ describe('Item info', () => {
 		).toHaveTextContent('Journal of the American Veterinary Medical Association');
 		expect(screen.getByRole('textbox', { name: 'Series' })).toBeInTheDocument();
 		expect(screen.getByRole('textbox', { name: 'Abstract' })).toBeInTheDocument();
+	});
+
+	test('Links the URL field to an http(s) URL', async () => {
+		renderWithProviders(<MainZotero />, { preloadedState: makeStateWithURL('example.com/article') });
+		await waitForPosition();
+
+		expect(screen.getByRole('link', { name: 'URL' })).toHaveAttribute('href', 'http://example.com/article');
+	});
+
+	test.each([
+		'zotero://select/library/items/VR82JUX8',
+		'javascript:alert(1)',
+		'mailto:a@example.com',
+	])('Does not link the URL field to %p', async url => {
+		renderWithProviders(<MainZotero />, { preloadedState: makeStateWithURL(url) });
+		await waitForPosition();
+
+		expect(screen.getByRole('textbox', { name: 'URL' })).toHaveTextContent(url);
+		expect(screen.queryByRole('link', { name: 'URL' })).not.toBeInTheDocument();
 	});
 
 	test('It parses date as dmy in the UK', async () => {

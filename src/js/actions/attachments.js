@@ -1,6 +1,6 @@
 import { getZotero } from 'web-common/zotero';
 import { fetchAllChildItems, fetchChildItems, getAttachmentUrl } from '.';
-import { cleanURL, get, getDOIURL, getItemFromApiUrl, openDelayedURL } from '../utils';
+import { cleanItemURL, cleanURL, get, getDOIURL, getItemFromApiUrl, openDelayedURL } from '../utils';
 import { makePath } from '../common/navigation';
 import { PDFWorker } from '../common/pdf-worker.js';
 import { REQUEST_EXPORT_PDF, RECEIVE_EXPORT_PDF, ERROR_EXPORT_PDF  } from '../constants/actions';
@@ -18,9 +18,7 @@ const tryGetFirstLink = itemKey => {
 		if(itemsByParent && itemsByParent.keys.length > 0) {
 			const firstAttachmentKey = itemsByParent.keys[0];
 			const item = get(getState(), ['libraries', state.current.libraryKey, 'items', firstAttachmentKey], null);
-			if(item && item.url) {
-				return item.url;
-			}
+			return cleanItemURL(item);
 		}
 
 		return false;
@@ -135,7 +133,7 @@ const pickBestAttachmentItemAction = attachmentItemKey => {
 		}
 
 		if(isLink) {
-			const url = cleanURL(item.url, true);
+			const url = cleanItemURL(item);
 			if (url) {
 				window.open(url);
 			}

@@ -175,6 +175,90 @@ describe('Attachments', () => {
 		expect(hasBeenPosted).toBe(true);
 	});
 
+	test('Add a linked URL attachment that opens another app, but not one with a blocked scheme', async () => {
+		renderWithProviders(<MainZotero />, { preloadedState: state });
+		await waitForPosition();
+		const user = userEvent.setup();
+		const appURL = 'obsidian://open?vault=my.vault';
+		const response = JSON.parse(JSON.stringify(testUserAddNewLinkedURLAttachment));
+		response.successful[0].data.url = appURL;
+		response.successful[0].data.title = 'Note in another app';
+		let postCount = 0;
+
+		server.use(
+			http.get('https://api.zotero.org/users/1/items/VR82JUX8/children', () => {
+				return HttpResponse.json([], {
+					headers: { 'Total-Results': '0' }
+				});
+			}),
+			http.get('https://api.zotero.org/items/new', () => {
+				return HttpResponse.json(newItemLinkedAttachment);
+			}),
+			http.post('https://api.zotero.org/users/1/items', async ({request}) => {
+				const items = await request.json();
+				expect(items[0].url).toBe(appURL);
+				postCount++;
+				return HttpResponse.json(response);
+			})
+		);
+
+		await user.click(screen.getByRole('tab', { name: 'Attachments' }));
+		expect(await screen.findByText('0 attachments')).toBeInTheDocument();
+		await user.click(screen.getByRole('button', { name: 'Add Linked URL' }));
+
+		const dialog = await screen.findByRole('dialog', { name: 'Add Linked URL' });
+		const linkInput = getByRole(dialog, 'textbox', { name: 'Link' });
+
+		for (const blockedURL of ['javascript:alert(1)', 'mailto:a@example.com']) {
+			await user.clear(linkInput);
+			await user.type(linkInput, blockedURL);
+			await user.click(screen.getByRole('button', { name: 'Add' }));
+			expect(linkInput).toHaveAttribute('aria-invalid', 'true');
+		}
+
+		await user.clear(linkInput);
+		await user.type(linkInput, appURL);
+		await user.click(screen.getByRole('button', { name: 'Add' }));
+
+		const listitem = await screen.findByRole('listitem', { name: 'Note in another app' });
+		expect(getByRole(listitem, 'button', { name: 'Open Linked Attachment' })).toHaveAttribute('href', appURL);
+		expect(postCount).toBe(1);
+	});
+
+	test('Link linked URL attachments that open another app, but not ones with a blocked scheme', async () => {
+		const appURL = 'zotero://select/library/items/VR82JUX8';
+		const linkedURLAttachment = testUserAddNewLinkedURLAttachment.successful[0];
+		const makeLinkedURLAttachment = (key, title, url) => ({
+			...linkedURLAttachment, key, data: { ...linkedURLAttachment.data, key, title, url }
+		});
+
+		server.use(
+			http.get('https://api.zotero.org/users/1/items/VR82JUX8/children', () => {
+				return HttpResponse.json([
+					makeLinkedURLAttachment('AALLAPPS', 'Item in another app', appURL),
+					makeLinkedURLAttachment('AALLBLKD', 'Script', 'javascript:alert(1)'),
+				], { headers: { 'Total-Results': '2' } });
+			})
+		);
+
+		renderWithProviders(<MainZotero />, { preloadedState: state });
+		await waitForPosition();
+		const user = userEvent.setup();
+
+		await user.click(screen.getByRole('tab', { name: 'Attachments' }));
+		const appListitem = await screen.findByRole('listitem', { name: 'Item in another app' });
+		const blockedListitem = screen.getByRole('listitem', { name: 'Script' });
+		expect(getByRole(appListitem, 'button', { name: 'Open Linked Attachment' })).toHaveAttribute('href', appURL);
+		expect(queryByRole(blockedListitem, 'button', { name: 'Open Linked Attachment' })).not.toBeInTheDocument();
+
+		await user.click(appListitem);
+		expect(await screen.findByRole('link', { name: 'URL' })).toHaveAttribute('href', appURL);
+
+		await user.click(blockedListitem);
+		await screen.findByRole('listitem', { name: 'Script', current: true });
+		expect(screen.queryByRole('link', { name: 'URL' })).not.toBeInTheDocument();
+	});
+
 	test('Add a standalone attachment using "Upload File" option in the "plus" button menu', async () => {
 		renderWithProviders(<MainZotero />, { preloadedState: state });
 		await waitForPosition();

@@ -18,7 +18,7 @@ import {
 	createAttachments, createAttachmentsFromDropped, exportAttachmentWithAnnotations, moveItemsToTrash, fetchChildItems, navigate,
 	tryGetAttachmentURL, toggleModal, updateItem
 } from '../../actions';
-import { get, getScrollContainerPageCount, getUniqueId, isReaderCompatibleBrowser, openDelayedURL, stopPropagation, sortByKey } from '../../utils';
+import { cleanItemURL, get, getScrollContainerPageCount, getUniqueId, isReaderCompatibleBrowser, openDelayedURL, stopPropagation, sortByKey } from '../../utils';
 import { getFileData } from '../../common/event';
 import { pluralize } from '../../common/format';
 import { Toolbar, ToolGroup } from '../ui/toolbars';
@@ -66,6 +66,7 @@ const AttachmentActions = memo(props => {
 	const preppedPDFFileName = useSelector(state => state.libraries[libraryKey]?.attachmentsExportPDF[itemKey]?.fileName);
 	const urlIsFresh = url && (Date.now() - timestamp) < 60000;
 	const iconSize = isTouchOrSmall ? '24' : '16';
+	const linkedURL = attachment.linkMode === 'linked_url' && cleanItemURL(attachment);
 	const forceRerender = useForceUpdate();
 	const timeout = useRef(null);
 	const qmode = useSelector(state => state.current.qmode);
@@ -209,11 +210,11 @@ const AttachmentActions = memo(props => {
 						</a>
 					)}
 				</Fragment>
-			) : attachment.linkMode === 'linked_url' ? (
+			) : linkedURL ? (
 				<a
 					title="Open Linked Attachment"
 					className="btn btn-icon"
-					href={attachment.url}
+					href={linkedURL}
 					onClick={stopPropagation}
 					rel="nofollow noopener noreferrer"
 					role="button"
@@ -299,7 +300,7 @@ const Attachment = memo(props => {
 	const isSelected = attachmentKey === attachment.key;
 	const isFile = attachment.linkMode.startsWith('imported') &&
 		attachment[Symbol.for('links')].enclosure;
-	const isLink = attachment.linkMode === 'linked_url';
+	const isLink = attachment.linkMode === 'linked_url' && !!cleanItemURL(attachment);
 	const hasLink = isFile || isLink;
 
 	const handleKeyDown = useCallback(ev => {

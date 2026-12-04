@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 
 import BoxField from './boxfield';
 import Creators from '../form/creators';
-import { get } from '../../utils';
+import { cleanItemURL, get } from '../../utils';
 import { getFieldDisplayValue } from '../../common/item';
 import { hideIfEmptyFields, noEditFields } from '../../constants/item';
 import { renameAttachment, updateItemWithMapping } from '../../actions';
@@ -25,7 +25,8 @@ const makeFields = ({fields, item, pendingChanges, itemTypeOptions, isReadOnly})
 		display: getFieldDisplayValue(itemWithPendingChanges, f.field),
 		value: 'getValue' in f ? (f.getValue(itemWithPendingChanges) ?? null) : get(itemWithPendingChanges, f.field, null),
 		placeholder: f.field === 'accessDate' ? 'YYYY-MM-DD[ hh:mm:ss]' : null,
-		title: f.field === 'url' ? itemWithPendingChanges[f.field] || null : null
+		title: f.field === 'url' ? itemWithPendingChanges[f.field] || null : null,
+		href: f.field === 'url' ? cleanItemURL(itemWithPendingChanges) || null : null
 	})).filter(f => !(f.value === null && hideIfEmptyFields.includes(f.key)))
 }
 

@@ -7,7 +7,7 @@ import { useFocusManager } from 'web-common/hooks';
 import { Toolbar } from '../ui/toolbars';
 import { createLinkedUrlAttachments } from '../../actions';
 import Input from '../form/input';
-import { cleanURL } from '../../utils';
+import { cleanLinkedURL } from '../../utils';
 
 const AddLinkedUrlFormToolbar = props => {
 	const toolbarRef = useRef(null);
@@ -71,7 +71,7 @@ const AddLinkedUrlForm = forwardRef(({ onClose }, outerRef) => {
 	const urlInputRef = useRef(null);
 
 	const submit = useCallback(() => {
-		var cleanedUrl = cleanURL(url, true);
+		var cleanedUrl = cleanLinkedURL(url);
 		if(!cleanedUrl) {
 			setIsValid(false);
 			return false;

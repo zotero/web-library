@@ -373,24 +373,60 @@ const isLikeURL = identifier => {
 	return !!identifier.match(urlRE);
 }
 
-// https://github.com/zotero/zotero/blob/d3601bba24a83b3930711cc664e8ffad2ee41fd8/chrome/content/zotero/xpcom/utilities.js#L200
-// But we cannot re-use it because it depends on `Services`
+const parseURL = url => {
+	try {
+		return new URL(url);
+	} catch {
+		return null;
+	}
+}
+
+// URL parses "example.com:8080" as a URL with the scheme "example.com:"
+const HOST_PORT_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+:\d/i;
+
+// Returns a normalized http(s) URL or false. With `shouldTryHttp`, input without a scheme is
+// assumed to be missing "http://"
 const cleanURL = (url, shouldTryHttp = false) => {
 	url = url.trim();
+	const parsed = parseURL(url);
 
-	try {
-		return (new URL(url)).href;
-	} catch {
-		if (shouldTryHttp && /\w\.\w/.test(url)) {
-			try {
-				return (new URL('http://' + url)).href;
-			} catch {
-				// unable to cleanURL, fall through and return false
-			}
-		}
+	if (parsed && ['http:', 'https:'].includes(parsed.protocol)) {
+		return parsed.href;
+	}
+
+	const isSchemeless = !parsed || HOST_PORT_RE.test(url);
+	if (shouldTryHttp && isSchemeless && /\w\.\w/.test(url)) {
+		return parseURL('http://' + url)?.href ?? false;
 	}
 
 	return false;
+}
+
+// Desktop Zotero blocks these for linked URLs, see Zotero.Attachments.linkFromURL()
+const LINKED_URL_BLOCKED_PROTOCOLS = ['javascript:', 'data:', 'chrome:', 'resource:', 'mailto:'];
+
+// Linked URL attachments may point to other apps (e.g., zotero://, obsidian://), so any scheme
+// is allowed unless blocked. Returns a normalized URL or false.
+const cleanLinkedURL = url => {
+	const httpURL = cleanURL(url, true);
+	if (httpURL) {
+		return httpURL;
+	}
+
+	const parsed = parseURL(url.trim());
+	if (!parsed || LINKED_URL_BLOCKED_PROTOCOLS.includes(parsed.protocol)) {
+		return false;
+	}
+
+	return parsed.href;
+}
+
+const cleanItemURL = item => {
+	if (!item?.url) {
+		return false;
+	}
+
+	return item.linkMode === 'linked_url' ? cleanLinkedURL(item.url) : cleanURL(item.url, true);
 }
 
 const getScrollContainerPageCount = (itemEl, containerEl) => {
@@ -620,6 +656,8 @@ export {
 	binarySearch,
 	cede,
 	clamp,
+	cleanItemURL,
+	cleanLinkedURL,
 	cleanURL,
 	compare,
 	compareItem,
