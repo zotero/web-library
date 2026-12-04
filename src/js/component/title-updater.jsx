@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useSelector, shallowEqual } from 'react-redux';
 import { useDebouncedCallback } from 'use-debounce';
-import { unescapeHTML } from '../utils';
+import { getZotero } from 'web-common/zotero';
 
 const TitleUpdater = () => {
 	const libraryKey = useSelector(state => state.current.libraryKey);
@@ -51,7 +51,7 @@ const TitleUpdater = () => {
 
 		title.reverse();
 
-		document.title = unescapeHTML(title.join(' | '));
+		document.title = getZotero().Utilities.unescapeHTML(title.join(' | '));
 	}, 50);
 
 	useEffect(() => { debouncedNotify(); } , [
