@@ -9,7 +9,9 @@ import testUserManageTags from '../fixtures/response/test-user-manage-tags.json'
 const openAddToCollectionInDogs = async (page, testInfo) => {
 	// Enter select mode
 	if (isSingleColumn(testInfo)) {
-		const dropdownToggle = page.locator('.item-actions-touch').first();
+		// The header toggle is only rendered outside select mode. The touch footer's "More" toggle shares
+		// the class but is hidden once select mode ends, so an unscoped locator can resolve to it and wait forever.
+		const dropdownToggle = page.locator('.touch-header .item-actions-touch');
 		await expect(dropdownToggle).toBeVisible();
 		await dropdownToggle.tap();
 

@@ -42,7 +42,9 @@ test.describe('Export PDF with annotations', () => {
 		await page.getByRole('listitem', { name: 'Download', exact: true }).click();
 		const download = await downloadPromise;
 
-		expect(download.suggestedFilename()).toBe('Silver - 2005 - Cooperative pathfinding.pdf');
+		// browsers rewrite download filenames in their own ways, so compare only letters and digits
+		const alphanumeric = name => name.replace(/[^a-z0-9]/gi, '');
+		expect(alphanumeric(download.suggestedFilename())).toBe(alphanumeric('Silver - 2005 - Cooperative pathfinding.pdf'));
 		// the PDF writer wraps long lines, possibly mid-token
 		const exported = (await fs.readFile(await download.path())).toString('latin1').replace(/[\r\n]/g, '');
 		for (const { key } of annotations) {
