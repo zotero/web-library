@@ -45,6 +45,33 @@ const makeEmptyTopItemsHandlers = baseUrl => [
 	}),
 ];
 
+// Holds each PATCH to the "Dogs" collection until its `release` is called
+const holdCollectionPatches = server => {
+	const patches = [];
+	server.use(
+		http.patch('https://api.zotero.org/users/1/collections/WTTJ2J56', async ({ request }) => {
+			const patch = await request.json();
+			let release;
+			const gate = new Promise(resolve => { release = resolve; });
+			patches.push({ patch, release });
+			await gate;
+			return new HttpResponse(null, { status: 204, headers: { 'Last-Modified-Version': String(1000 + patches.length) } });
+		}),
+	);
+	return patches;
+};
+
+const renameCollection = async (user, currentName, newName) => {
+	const treeItem = screen.getByRole('treeitem', { name: currentName });
+	await user.dblClick(treeItem);
+	const renameBox = await findByRole(treeItem, 'textbox', { name: 'Rename Collection' });
+	await waitFor(() => expect(renameBox).toHaveFocus());
+	await user.type(renameBox, `${newName}{enter}`, { skipClick: true });
+};
+
+// lets pending responses and the re-renders they cause run
+const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 50)));
+
 describe('Test User: Collections', () => {
 	const handlers = [];
 	const server = setupServer(...handlers)
@@ -282,6 +309,75 @@ describe('Test User: Collections', () => {
 		await user.type(renameCollectionBox, 'Cats{enter}', { skipClick: true });
 		expect(await screen.findByRole('treeitem', { name: 'Cats' })).toBeInTheDocument();
 		expect(hasBeenPatched).toBe(true);
+	});
+
+	test('Quick second rename keeps its name shown while the first one finishes', async () => {
+		const user = userEvent.setup();
+		renderWithProviders(<MainZotero />, { preloadedState: state });
+		await waitForPosition();
+		const patches = holdCollectionPatches(server);
+
+		await renameCollection(user, 'Dogs', 'Cats');
+		await waitFor(() => expect(patches).toHaveLength(1));
+		await renameCollection(user, 'Cats', 'Birds');
+		expect(screen.getByRole('treeitem', { name: 'Birds' })).toBeInTheDocument();
+
+		patches[0].release();
+		await waitFor(() => expect(patches).toHaveLength(2));
+		await settle();
+		expect(screen.queryByRole('treeitem', { name: 'Cats' })).not.toBeInTheDocument();
+		expect(screen.getByRole('treeitem', { name: 'Birds' })).toBeInTheDocument();
+
+		patches[1].release();
+		await settle();
+		expect(screen.getByRole('treeitem', { name: 'Birds' })).toBeInTheDocument();
+		expect(patches.map(p => p.patch.name)).toEqual(['Cats', 'Birds']);
+	});
+
+	test('Renaming back to the saved name while a rename is pending', async () => {
+		const user = userEvent.setup();
+		renderWithProviders(<MainZotero />, { preloadedState: state });
+		await waitForPosition();
+		const patches = holdCollectionPatches(server);
+
+		await renameCollection(user, 'Dogs', 'Cats');
+		await waitFor(() => expect(patches).toHaveLength(1));
+		await renameCollection(user, 'Cats', 'Dogs');
+		expect(screen.getByRole('treeitem', { name: 'Dogs' })).toBeInTheDocument();
+
+		patches[0].release();
+		await waitFor(() => expect(patches).toHaveLength(2));
+		patches[1].release();
+		expect(patches.map(p => p.patch.name)).toEqual(['Cats', 'Dogs']);
+		await settle();
+		expect(screen.getByRole('treeitem', { name: 'Dogs' })).toBeInTheDocument();
+	});
+
+	test('Moving a collection while it is being renamed keeps showing the new name', async () => {
+		const user = userEvent.setup();
+		renderWithProviders(<MainZotero />, { preloadedState: state });
+		await waitForPosition();
+		const patches = holdCollectionPatches(server);
+
+		await renameCollection(user, 'Dogs', 'Cats');
+		await waitFor(() => expect(patches).toHaveLength(1));
+
+		await user.click(getByRole(screen.getByRole('treeitem', { name: 'Cats' }), 'button', { name: 'More' }));
+		await user.click(await screen.findByRole('menuitem', { name: 'Move Collection' }));
+		const dialog = await screen.findByRole('dialog', { name: 'Select Collection' });
+		await user.click(getByRole(getByRole(dialog, 'treeitem', { name: 'My Library' }), 'button', { name: 'Expand' }));
+		await user.click(getByRole(dialog, 'treeitem', { name: 'Algorithms' }));
+		await user.click(getByRole(dialog, 'button', { name: 'Move' }));
+
+		// the busy dialog hides the rest of the app from the accessibility tree
+		expect(screen.getByRole('treeitem', { name: 'Cats', hidden: true })).toBeInTheDocument();
+		expect(screen.queryByRole('treeitem', { name: 'Dogs', hidden: true })).not.toBeInTheDocument();
+
+		patches[0].release();
+		await waitFor(() => expect(patches).toHaveLength(2));
+		expect(patches[1].patch).toEqual({ parentCollection: 'CSB4KZUU' });
+		patches[1].release();
+		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Select Collection' })).not.toBeInTheDocument());
 	});
 
 	test('Trash a collection using "More" menu', async () => {

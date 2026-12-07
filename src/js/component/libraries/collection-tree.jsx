@@ -553,6 +553,10 @@ const CollectionNode = memo(props => {
 	// cannot be opened if isDisabled
 	const isDisabled = disabledCollections && disabledCollections.includes(collection.key);
 
+	// skip pending updates without a name, e.g. moving the collection
+	const lastPendingRename = (updating[collection.key] ?? []).filter(update => 'name' in update.patch).pop();
+	const collectionName = lastPendingRename?.patch.name ?? collection.name;
+
 	const handleSelect = useCallback(() => {
 		if(pickerPicksCollection && !isPickerSkip && !isTouchOrSmall) {
 			pickerPick({ collectionKey: collection.key, libraryKey: parentLibraryKey });
@@ -589,7 +593,7 @@ const CollectionNode = memo(props => {
 	const handleRenameCommit = useCallback((newValue, hasChanged, ev) => {
 		ev.currentTarget.closest('[data-collection-key]').focus();
 
-		if(!hasChanged || newValue === '' || (collection.name === newValue)) {
+		if(!hasChanged || newValue === '' || (collectionName === newValue)) {
 			setRenaming(null);
 			return;
 		}
@@ -599,7 +603,7 @@ const CollectionNode = memo(props => {
 		} finally {
 			setRenaming(null);
 		}
-	}, [collection, dispatch, parentLibraryKey, setRenaming]);
+	}, [collection, collectionName, dispatch, parentLibraryKey, setRenaming]);
 
 	const handleRenameKeyDown = useCallback(ev => {
 		ev.stopPropagation();
@@ -659,10 +663,6 @@ const CollectionNode = memo(props => {
 	const shouldSubtreeNodesBeTabbableOnTouch = isCurrentLibrary && derivedData[collection.key].isSelected ||
 		selectedDepth === 1 && !selectedHasChildren;
 	const shouldSubtreeNodesBeTabbable = shouldSubtreeNodesBeTabbableOnTouch || !isTouchOrSmall;
-
-	const collectionName = collection.key in updating ?
-		updating[collection.key]?.[updating[collection.key].length - 1]?.patch.name || collection.name :
-		collection.name
 
 	const hasVirtual = virtual && virtual.collectionKey === collection.key;
 

@@ -247,25 +247,25 @@ const createCollections = (localCollections, libraryKey) => {
 
 const updateCollection = (collectionKey, patch, libraryKey) => {
 	return async dispatch => {
-		const queueId = requestTracker.id++;
+		const id = requestTracker.id++;
 
 		dispatch({
 			type: PRE_UPDATE_COLLECTION,
 			collectionKey,
 			libraryKey,
 			patch,
-			queueId
+			id
 		});
 
 		return new Promise((resolve, reject) => {
 			dispatch(
-				queueUpdateCollection(collectionKey, patch, libraryKey, queueId, resolve, reject)
+				queueUpdateCollection(collectionKey, patch, libraryKey, id, resolve, reject)
 			);
 		});
 	};
 }
 
-const queueUpdateCollection = (collectionKey, patch, libraryKey, queueId, resolve, reject) => {
+const queueUpdateCollection = (collectionKey, patch, libraryKey, id, resolve, reject) => {
 	return {
 		queue: libraryKey,
 		callback: async (next, dispatch, getState) => {
@@ -277,7 +277,7 @@ const queueUpdateCollection = (collectionKey, patch, libraryKey, queueId, resolv
 				collectionKey,
 				libraryKey,
 				patch,
-				queueId
+				id
 			});
 
 			try {
@@ -303,7 +303,7 @@ const queueUpdateCollection = (collectionKey, patch, libraryKey, queueId, resolv
 					collectionKey,
 					libraryKey,
 					patch,
-					queueId,
+					id,
 					response
 				});
 
@@ -315,7 +315,7 @@ const queueUpdateCollection = (collectionKey, patch, libraryKey, queueId, resolv
 					collectionKey,
 					libraryKey,
 					patch,
-					queueId
+					id
 				});
 				reject(error);
 				throw error;
