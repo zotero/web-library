@@ -1181,10 +1181,15 @@ const copyToLibrary = (itemKeys, sourceLibraryKey, targetLibraryKey, targetColle
 		);
 
 		if(shouldStoreRelationInSource) {
-			const targetItemKeys = newItems.filter(i => !['attachment', 'annotation'].includes(i.itemType)).map(i => i.key);
-			if (targetItemKeys.length) {
+			// newItems are in the same order as itemKeys
+			const linkedItems = newItems
+				.map((newItem, index) => ({ sourceItemKey: itemKeys[index], targetItemKey: newItem.key, itemType: newItem.itemType }))
+				.filter(({ itemType }) => !['attachment', 'annotation'].includes(itemType));
+			if (linkedItems.length) {
 				// a failure is already shown as an error and must not stop the copy
-				await dispatch(storeRelationInSource(itemKeys, targetItemKeys, sourceLibraryKey, targetLibraryKey)).catch(() => {});
+				await dispatch(storeRelationInSource(
+					linkedItems.map(li => li.sourceItemKey), linkedItems.map(li => li.targetItemKey), sourceLibraryKey, targetLibraryKey
+				)).catch(() => {});
 			}
 		}
 
