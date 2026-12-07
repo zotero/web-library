@@ -160,14 +160,17 @@ const LibraryNode = props => {
 
 const Libraries = forwardRef((props, ref) => {
 	const { excludeLibraries, includeLibraries, pickerMode, libraryKey,
-		collectionKey, itemsSource, view } = props;
+		collectionKey, itemsSource, picked, view } = props;
 	const dispatch = useDispatch();
 	const libraries = useSelector(state => state.config.libraries);
 	const isTouchOrSmall = useSelector(state => state.device.isTouchOrSmall);
 	const treeRef = useRef();
 	const mouseDownTracker = useRef(false);
 	const prevLibraryKey = usePrevious(libraryKey);
-	const { focusBySelector, focusNext, focusPrev, receiveBlur, receiveFocus } = useFocusManager(treeRef, { isCarousel: false });
+	// focusing the picked node also scrolls it into view
+	const { focusBySelector, focusNext, focusPrev, receiveBlur, receiveFocus } = useFocusManager(
+		treeRef, { initialQuerySelector: pickerMode ? '.picked > .item-container' : null, isCarousel: false }
+	);
 
 	const filteredLibraries = useMemo(
 		() => (includeLibraries || excludeLibraries) ?
@@ -195,7 +198,10 @@ const Libraries = forwardRef((props, ref) => {
 		[filteredLibraries]
 	);
 
-	const [opened, setOpened] = useState([]);
+	// a picker that mounts with a pick (e.g. a dialog showing it again after being busy) opens the path to it
+	const [opened, setOpened] = useState(() => [
+		...new Set((picked ?? []).filter(p => p.collectionKey).map(p => p.libraryKey))
+	]);
 	const [virtual, setVirtual] = useState(null);
 
 	useImperativeHandle(ref, () => ({

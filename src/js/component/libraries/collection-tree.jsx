@@ -88,6 +88,16 @@ const makeCollectionsPath = (collectionKey, allCollections, isCurrentLibrary) =>
 	return path.reverse();
 }
 
+const getParentKeys = (collectionKey, dataObjects) => {
+	const parents = [];
+	let parentKey = dataObjects?.[collectionKey]?.parentCollection;
+	while(parentKey) {
+		parents.push(parentKey);
+		parentKey = dataObjects?.[parentKey]?.parentCollection;
+	}
+	return parents;
+}
+
 const ItemsNode = memo(props => {
 	const { pickerMode, level, parentCollectionKey, selectedCollectionKey, itemsSource,
 		selectNode, shouldBeTabbable, ...rest } = props;
@@ -829,7 +839,7 @@ CollectionsNodeList.displayName = 'CollectionsNodeList';
 
 const CollectionTree = props => {
 	const { onNodeSelected = noop, parentLibraryKey, collectionKey: currentCollectionKey,
-		itemsSource, pickerMode, pickerNavigate = noop, groupId, ...rest } = props;
+		itemsSource, picked, pickerMode, pickerNavigate = noop, groupId, ...rest } = props;
 	const dispatch = useDispatch();
 	const levelWrapperRef = useRef(null);
 	const dataObjects = useSelector(state => state.libraries[parentLibraryKey]?.dataObjects);
@@ -863,19 +873,19 @@ const CollectionTree = props => {
 		[dataObjects, isCurrentLibrary, currentCollectionKey]
 	);
 
-	const [opened, setOpened] = useState(path.slice(0, -1));
+	// a picker that mounts with a pick (e.g. a dialog showing it again after being busy) opens the path to it
+	const [opened, setOpened] = useState(() => [...new Set([
+		...path.slice(0, -1),
+		...(picked ?? [])
+			.filter(p => p.libraryKey === parentLibraryKey && p.collectionKey)
+			.flatMap(p => getParentKeys(p.collectionKey, dataObjects))
+	])]);
 	const [renaming, setRenaming] = useState(null);
 	const [dotMenuFor, setDotMenuFor] = useState(null);
 
-	const getParents = useCallback((collectionKey) => {
-		const parents = [];
-		let parentKey = dataObjects?.[collectionKey]?.parentCollection;
-		while(parentKey) {
-			parents.push(parentKey);
-			parentKey = dataObjects?.[parentKey]?.parentCollection;
-		}
-		return parents;
-	}, [dataObjects]);
+	const getParents = useCallback(
+		collectionKey => getParentKeys(collectionKey, dataObjects), [dataObjects]
+	);
 
 	const toggleOpen = useCallback((collectionKey, shouldOpen = null) => {
 		if(shouldOpen === null) {
@@ -1029,6 +1039,7 @@ const CollectionTree = props => {
 				onOpen={ handleOpenToggle }
 				opened={ opened }
 				parentLibraryKey = { parentLibraryKey }
+				picked={ picked }
 				renaming={ renaming }
 				selectedCollectionKey={ currentCollectionKey }
 				selectNode={ selectNode }
@@ -1038,7 +1049,7 @@ const CollectionTree = props => {
 				shouldBeTabbable={ shouldBeTabbable }
 				getParents ={ getParents }
 				{ ...pick(rest, ['addVirtual', 'commitAdd', 'cancelAdd', 'disabledCollections',
-				'onFocusNext', 'onFocusPrev', 'focusBySelector', 'picked', 'pickerPick',
+				'onFocusNext', 'onFocusPrev', 'focusBySelector', 'pickerPick',
 				'pickerSkipCollections', 'virtual']) }
 			/>
 			<PublicationsNode

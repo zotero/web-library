@@ -1211,6 +1211,46 @@ test.describe('Desktop Modals -- waiting for writes', () => {
 		await modal.getByRole('button', { name: 'Move' }).click();
 		await expect(modal).toHaveCount(0);
 	});
+
+	// Goldens is in Dogs, near the end of My Library, so a short dialog has to scroll to show it.
+	// Dogs is aria-disabled when adding (the item is already in it), so Playwright won't click its twisty.
+	const pickGoldens = async modal => {
+		await modal.getByRole('treeitem', { name: 'My Library' }).getByRole('button', { name: 'Expand' }).click();
+		await modal.getByRole('treeitem', { name: 'Dogs' }).press('ArrowRight');
+		await modal.getByRole('treeitem', { name: 'Goldens' }).click();
+	};
+
+	const failedWriteCases = [
+		['adding', 'Add', '/api/users/1/items', 'POST', async page => {
+			await page.getByRole('button', { name: 'Add To Collection' }).click();
+		}],
+		['moving', 'Move', '/api/users/1/collections/I6WUED2Y', 'PATCH', async page => {
+			const aiNode = page.getByRole('treeitem', { name: 'AI' });
+			await aiNode.hover();
+			await aiNode.getByTitle('More').click();
+			await page.getByRole('menuitem', { name: 'Move Collection' }).click();
+		}],
+	];
+
+	for (const [verb, buttonName, path, method, openModal] of failedWriteCases) {
+		test(`Picked collection is shown and focused again when ${verb} fails`, async ({ page, serverPort }) => {
+			server = await loadFixtureState('desktop-test-user-item-view', serverPort, page, [
+				makeWriteHandler(path, method, null, { failures: 1 }),
+			]);
+			await page.setViewportSize({ width: 1300, height: 300 });
+
+			await openModal(page);
+			const modal = page.getByRole('dialog', { name: 'Select Collection' });
+			await expect(modal).toBeVisible();
+			await pickGoldens(modal);
+			await modal.getByRole('button', { name: buttonName }).click();
+
+			await expect(page.getByText('Received error from Zotero server: Test failure.')).toBeVisible();
+			const goldens = modal.getByRole('treeitem', { name: 'Goldens' });
+			await expect(goldens).toBeInViewport({ ratio: 1 });
+			await expect(goldens).toBeFocused();
+		});
+	}
 });
 
 test.describe('Desktop Modals -- unfetched selected items', () => {
