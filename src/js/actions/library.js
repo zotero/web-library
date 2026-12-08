@@ -1,60 +1,46 @@
 import api from 'zotero-api-client';
 
-import { requestTracker } from '.';
+import { requestTracker, requestWithBackoff } from '.';
+import { cede } from '../utils';
 import {
-	REQUEST_LIBRARY_SETTINGS, RECEIVE_LIBRARY_SETTINGS, ERROR_LIBRARY_SETTINGS, RESET_LIBRARY,
+	REQUEST_LIBRARY_SETTINGS, RESET_LIBRARY,
 	REQUEST_UPDATE_LIBRARY_SETTINGS, RECEIVE_UPDATE_LIBRARY_SETTINGS, ERROR_UPDATE_LIBRARY_SETTINGS,
 	REQUEST_DELETE_LIBRARY_SETTINGS, RECEIVE_DELETE_LIBRARY_SETTINGS, ERROR_DELETE_LIBRARY_SETTINGS,
 	PRE_UPDATE_LIBRARY_SETTINGS, CANCEL_UPDATE_LIBRARY_SETTINGS
 } from '../constants/actions';
 
+// Retries until the request succeeds, waiting between attempts as per the request schedule (see request.js)
 const fetchLibrarySettings = (libraryKey, settingsKey) => {
 	return async (dispatch, getState) => {
-		const state = getState();
-		const config = state.config;
+		const type = 'LIBRARY_SETTINGS';
+		const payload = { libraryKey, settingsKey };
+		const { config } = getState();
 
-		dispatch({
-			type: REQUEST_LIBRARY_SETTINGS,
-			settingsKey,
-			libraryKey
-		});
-
-		try {
-			const response = await api(config.apiKey, config.apiConfig)
-				.library(libraryKey)
-				.settings(settingsKey)
-				.get();
-
-			const { value, version } = response.getData();
-			dispatch({
-				type: RECEIVE_LIBRARY_SETTINGS,
-				libraryKey,
-				settingsKey,
-				value,
-				version,
-				response
-			});
-			return value;
-		} catch (error) {
-			// 404 is a valid response for a library that has no settingsKey
-			if (error?.response?.status === 404) {
-				dispatch({
-					type: RECEIVE_LIBRARY_SETTINGS,
-					libraryKey,
-					settingsKey,
-					value: null,
-					version: 0,
-					response: error.response
-				});
-				return null;
+		const makeRequest = async () => {
+			try {
+				const response = await api(config.apiKey, config.apiConfig)
+					.library(libraryKey)
+					.settings(settingsKey)
+					.get();
+				const { value, version } = response.getData();
+				return { value, version, response };
+			} catch (error) {
+				// 404 is a valid response for a library that has no settingsKey
+				if (error?.response?.status === 404) {
+					return { value: null, version: 0, response: error.response };
+				}
+				throw error;
 			}
-			dispatch({
-				type: ERROR_LIBRARY_SETTINGS,
-				libraryKey,
-				settingsKey,
-				error
-			});
-			throw error;
+		};
+
+		while(true) {
+			const id = requestTracker.id++;
+			dispatch({ type: REQUEST_LIBRARY_SETTINGS, id, ...payload });
+			const outcome = await dispatch(requestWithBackoff(makeRequest, { id, type, payload }));
+			if(outcome) {
+				return outcome.value;
+			}
+			await cede(1000);
 		}
 	};
 }

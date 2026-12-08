@@ -70,4 +70,25 @@ describe('Loading Screen', () => {
 		// and may trigger additional collection fetches (count mismatch: 0 actual vs 5142 reported).
 		await waitFor(() => expect(collectionsRequestCounter).toBeGreaterThanOrEqual(52));
 	});
+
+	test('Retries fetching tag colours until it succeeds', async () => {
+		let settingsRequestCounter = 0;
+		server.use(
+			http.get('https://api.zotero.org/users/475425/settings/tagColors', () => {
+				settingsRequestCounter++;
+				// 404 is what a library without tag colours responds with
+				return new HttpResponse(null, { status: settingsRequestCounter === 1 ? 400 : 404 });
+			}),
+			http.get('https://api.zotero.org/users/475425/collections', () => {
+				return HttpResponse.json([], { headers: { 'Total-Results': '0' } });
+			})
+		);
+		renderWithProviders(<MainZotero />, { preloadedState: minState });
+		expect(screen.getByRole('img', { name: 'Loading' })).toBeInTheDocument();
+		await waitFor(
+			() => expect(screen.queryByRole('img', { name: 'Loading' })).not.toBeInTheDocument(),
+			{ timeout: 5000 }
+		);
+		expect(settingsRequestCounter).toBe(2);
+	});
 });
