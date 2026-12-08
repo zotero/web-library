@@ -90,7 +90,8 @@ describe('Trash', () => {
 
 		const grid = screen.getByRole('grid', { name: 'items' });
 		const gridBody = getByRole(grid, 'rowgroup');
-		expect(getByRole(gridBody, 'row', { name: 'Algorithms' })).toBeInTheDocument();
+		const trashedRow = getByRole(gridBody, 'row', { name: 'Algorithms' });
+		expect(getAllByRole(trashedRow, 'img', { name: 'Collection icon' })).not.toHaveLength(0);
 		expect(screen.getByText('3 objects in this view')).toBeInTheDocument();
 	});
 

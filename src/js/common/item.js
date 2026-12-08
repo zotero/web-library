@@ -166,8 +166,9 @@ const getDerivedData = (mappings, item, itemTypes, tagColors) => {
 	});
 
 	const createdByUser = getUserDisplayName(item[Symbol.for('meta')]?.createdByUser) ?? '';
-	const itemTypeName = (itemTypes.find(({ itemType }) => itemType === item.itemType) || { localized: item.itemType }).localized;
-	const iconName = (!item.itemType && item.name) ? 'folder' : item.itemType === 'attachment' ? getAttachmentIcon(item) : getItemTypeIcon(item.itemType);
+	const isCollection = !item.itemType && item.name;
+	const itemTypeName = isCollection ? 'Collection' : (itemTypes.find(({ itemType }) => itemType === item.itemType) || { localized: item.itemType }).localized;
+	const iconName = isCollection ? 'folder' : item.itemType === 'attachment' ? getAttachmentIcon(item) : getItemTypeIcon(item.itemType);
 
 	// same logic as https://github.com/zotero/zotero/blob/6abfd3b5b03969564424dc03313d63ae1de86100/chrome/content/zotero/xpcom/itemTreeView.js#L1062
 	const year = date.substr(0, 4);
