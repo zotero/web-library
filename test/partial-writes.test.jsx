@@ -34,9 +34,7 @@ const itemsUrl = 'https://api.zotero.org/users/1/items';
 const collectionsUrl = 'https://api.zotero.org/users/1/collections';
 
 const expectRequestEndedWithPartialError = store => {
-	const { libraries, errors } = store.getState();
-	// a request that ended with both RECEIVE_ and ERROR_ would leave this at -1
-	expect(libraries.u1.sync.requestsPending).toBe(0);
+	const { errors } = store.getState();
 	expect(errors[0].message).toBe('Some updates failed.');
 };
 

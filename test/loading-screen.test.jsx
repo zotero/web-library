@@ -71,6 +71,39 @@ describe('Loading Screen', () => {
 		await waitFor(() => expect(collectionsRequestCounter).toBeGreaterThanOrEqual(52));
 	});
 
+	test('Progress reflects the number of collections received', async () => {
+		const totalCollections = 1000;
+		let releaseRemainingPages;
+		const remainingPagesGate = new Promise(resolve => { releaseRemainingPages = resolve; });
+		const makeCollection = index => {
+			const key = `C${String(index).padStart(7, '0')}`;
+			return {
+				key, version: 1, meta: { numCollections: 0, numItems: 0 },
+				data: { key, version: 1, name: `Collection ${index}`, parentCollection: false, relations: {} },
+			};
+		};
+		server.use(
+			http.get('https://api.zotero.org/users/475425/collections', async ({ request }) => {
+				const searchParams = new URL(request.url).searchParams;
+				const start = Number(searchParams.get('start'));
+				const limit = Number(searchParams.get('limit'));
+				if (start > 0) {
+					await remainingPagesGate;
+				}
+				const collections = Array.from({ length: limit }, (_, i) => makeCollection(start + i));
+				return HttpResponse.json(collections, { headers: { 'Total-Results': String(totalCollections) } });
+			})
+		);
+		renderWithProviders(<MainZotero />, { preloadedState: minState });
+		// only the first page of 100 has been received
+		await waitFor(() => expect(screen.getByRole('progressbar')).toHaveValue(10));
+		releaseRemainingPages();
+		await waitFor(
+			() => expect(screen.queryByRole('img', { name: 'Loading' })).not.toBeInTheDocument(),
+			{ timeout: 5000 }
+		);
+	});
+
 	test('Retries fetching tag colours until it succeeds', async () => {
 		let settingsRequestCounter = 0;
 		server.use(

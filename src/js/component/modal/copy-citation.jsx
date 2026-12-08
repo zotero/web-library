@@ -7,7 +7,7 @@ import { copyWithHtml } from 'web-common/utils';
 import CSSTransition from 'react-transition-group/cjs/CSSTransition';
 import cx from 'classnames';
 
-import { citationFromItems, fetchCSLStyle, fetchItemsByKeys, toggleModal } from '../../actions';
+import { citationFromItems, fetchCSLStyle, loadModalItems, toggleModal } from '../../actions';
 import { BIBLIOGRAPHY, COPY_CITATION } from '../../constants/modals';
 import { focusOnModalOpen } from '../../common/modal-focus';
 import { locatorShortForms, locators } from '../../constants/locators';
@@ -408,7 +408,6 @@ const CopyCitationModal = () => {
 	const itemKeys = useSelector(state => state.modal.itemKeys || [], shallowEqual);
 	const prevItemKeys = usePrevious(itemKeys);
 	const libraryKey = useSelector(state => state.modal.libraryKey);
-	const requestsPending = useSelector(state => state.libraries[libraryKey]?.sync?.requestsPending);
 	const itemsLookup = useSelector(state => state.libraries[libraryKey]?.dataObjects);
 	const hasMissingItems = itemKeys.some(key => !(key in itemsLookup));
 	const hadMissingItems = usePrevious(hasMissingItems);
@@ -425,6 +424,7 @@ const CopyCitationModal = () => {
 	const citationsTouchRef = useRef(null);
 	const copyTimeout = useRef(null);
 	const copyButtonRef = useRef(null);
+	const requestedItemKeys = useRef(null);
 	const { receiveBlur, receiveFocus, focusNext, focusPrev } = useFocusManager(bubblesRef);
 
 	const [state, dispatchState] = useReducer(reducer, {
@@ -576,14 +576,17 @@ const CopyCitationModal = () => {
 		});
 	}, [isTouchOrSmall]);
 
+	// load missing items once per set of item keys, and again each time the modal opens
 	useEffect(() => {
-		if (!state.isItemsReady && hasMissingItems && requestsPending === 0) {
-			const missingKeys = itemKeys.filter(key => !(key in itemsLookup));
-			if (missingKeys.length) {
-				dispatch(fetchItemsByKeys(missingKeys, {}, { current: { libraryKey } }));
-			}
+		if (!isOpen) {
+			requestedItemKeys.current = null;
+			return;
 		}
-	}, [dispatch, hasMissingItems, itemKeys, itemsLookup, libraryKey, requestsPending, state.isItemsReady]);
+		if (hasMissingItems && requestedItemKeys.current !== itemKeys) {
+			requestedItemKeys.current = itemKeys;
+			dispatch(loadModalItems(COPY_CITATION, itemKeys, libraryKey));
+		}
+	}, [dispatch, hasMissingItems, isOpen, itemKeys, libraryKey]);
 
 	useEffect(() => {
 		if (hadMissingItems && !hasMissingItems) {

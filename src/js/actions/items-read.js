@@ -5,7 +5,7 @@ import { getItemKeysPath } from '../common/state';
 import { get, getAbortController, getUniqueId, mapRelationsToItemKeys } from '../utils';
 import { FETCH_SELECTED_ITEMS } from '../constants/status';
 import columnProperties from '../constants/column-properties';
-import { connectionIssues, requestTracker, requestWithBackoff } from '.';
+import { connectionIssues, requestTracker, requestWithBackoff, toggleModal } from '.';
 
 const fetchItems = (
 	type,
@@ -130,9 +130,22 @@ const loadSelectedItems = (itemKeys, libraryKey) => {
 		if(itemKeys.every(key => items[key])) {
 			return true;
 		}
-		// no libraryKey, as this ERROR_ ends no request and must not change the library's request count
 		dispatch({ type: ERROR_FETCH_SELECTED_ITEMS, error: 'Some of the selected items could not be loaded.' });
 		return false;
+	}
+}
+
+// Loads the items a modal shows. If any of them can't be loaded, closes the modal, unless it has been
+// closed or given other items in the meantime.
+const loadModalItems = (modalId, itemKeys, libraryKey) => {
+	return async (dispatch, getState) => {
+		if(await dispatch(loadSelectedItems(itemKeys, libraryKey))) {
+			return;
+		}
+		const { modal } = getState();
+		if(modal.id === modalId && modal.itemKeys === itemKeys) {
+			dispatch(toggleModal(modalId, false, { itemKeys, libraryKey }));
+		}
 	}
 }
 
@@ -444,6 +457,7 @@ export {
 	fetchTrashItems,
 	findRowIndexInSource,
 	getAttachmentUrl,
+	loadModalItems,
 	loadSelectedItems,
 	querySecondary,
 	sortItems,

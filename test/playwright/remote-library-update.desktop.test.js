@@ -72,14 +72,11 @@ function dispatchRemoteLibraryUpdate(page, version) {
 	}, version);
 }
 
-// Wait until the sync state has caught up to the highest dispatched version *and* no
-// further requests are pending, which also covers the trailing fan-out if one fires.
-// networkidle alone is not enough: it can resolve in the microtask gap between the
-// initial responses arriving and the trailing fetches being sent.
+// Wait until the sync state has caught up to the highest dispatched version.
 function waitForCatchUp(page, targetVersion) {
 	return page.waitForFunction(targetVersion => {
 		const sync = window.WebLibStore.getState().libraries?.u1?.sync;
-		return sync && !sync.isCatchingUp && sync.requestsPending === 0 && sync.version >= targetVersion;
+		return sync && !sync.isCatchingUp && sync.version >= targetVersion;
 	}, targetVersion);
 }
 

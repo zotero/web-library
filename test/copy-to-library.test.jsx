@@ -119,9 +119,8 @@ describe('Copy to another library', () => {
 
 		expect(fetchedKeys).toEqual(['UNFCH001']);
 		expect(copiedItems).toEqual([]);
-		const { errors, libraries } = store.getState();
+		const { errors } = store.getState();
 		expect(errors[0].message).toBe('Some of the selected items could not be loaded.');
-		expect(libraries.u1.sync.requestsPending).toBe(0);
 	});
 
 	// Copying from My Library stores an `owl:sameAs` relation to the copy on each original note and

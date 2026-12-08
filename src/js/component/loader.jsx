@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Icon } from 'web-common/components';
 
@@ -9,21 +9,21 @@ import { fetchLibrarySettings, fetchAllCollections, fetchAllGroups, initialize,
 	triggerResizeViewport } from 'actions';
 import { get } from 'utils';
 
+// progress is shown only for libraries with this many collections or more
+const MIN_COLLECTIONS_FOR_PROGRESS = 500;
+
 const LoadingCover = () => {
-	const maxRequestsPendingSeen = useRef(0);
 	const libraryKey = useSelector(state => state.current.libraryKey);
-	const requestsPending = useSelector(state => state.libraries[libraryKey]?.sync?.requestsPending);
-
-	if (requestsPending > maxRequestsPendingSeen.current) {
-		maxRequestsPendingSeen.current = requestsPending;
-	}
-
-	const progress = Math.round(((maxRequestsPendingSeen.current - requestsPending) / maxRequestsPendingSeen.current) * 100);
+	const totalCollections = useSelector(state => state.libraries[libraryKey]?.collections?.totalResults ?? 0);
+	const receivedCollections = useSelector(state => state.libraries[libraryKey]?.collections?.keys?.length ?? 0);
+	const progress = totalCollections > 0 ?
+		Math.round(Math.min(receivedCollections / totalCollections, 1) * 100) :
+		0;
 
 	return (
 		<div className="loading-cover">
 			<Icon type="32/z" width="32" height="32" label="Loading" />
-			{ (maxRequestsPendingSeen.current > 5 && requestsPending <= maxRequestsPendingSeen.current) && (
+			{ totalCollections >= MIN_COLLECTIONS_FOR_PROGRESS && (
 				<div
 					role="progressbar"
 					aria-valuenow={ progress }

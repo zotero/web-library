@@ -402,8 +402,6 @@ describe('Partial tag writes', () => {
 		const { libraries, errors } = store.getState();
 		expect(libraries.u1.items.VR82JUX8.tags).toEqual([{ tag: 'cute' }]);
 		expect(libraries.u1.items.HHVQTHFT.tags).toEqual([{ tag: '⭐️' }]);
-		// -- the request ended with a single RECEIVE_ action
-		expect(libraries.u1.sync.requestsPending).toBe(0);
 		expect(errors[0].message).toBe('Some updates failed.');
 	});
 });

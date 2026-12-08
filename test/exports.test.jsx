@@ -209,6 +209,77 @@ describe('Test User: Export, bibliography, citations, subscribe to feed', () => 
 		expect(langComboBox).toHaveValue('English (US)');
 	});
 
+	describe('Selected item that is not loaded yet', () => {
+		const unloadedItem = {
+			key: 'ABCD2345',
+			version: 1,
+			library: { type: 'user', id: 1, name: 'testuser' },
+			meta: { creatorSummary: 'Example', parsedDate: '2020', numChildren: 0 },
+			data: {
+				key: 'ABCD2345', version: 1, itemType: 'book', title: 'An Unloaded Book',
+				creators: [{ creatorType: 'author', firstName: 'Ann', lastName: 'Example' }],
+				date: '2020', tags: [], collections: [], relations: {},
+				dateAdded: '2020-01-01T00:00:00Z', dateModified: '2020-01-01T00:00:00Z',
+			},
+		};
+		let unloadedItemRequests;
+
+		const serveUnloadedItem = (isFound, responseGate = null) => {
+			server.use(
+				http.get('https://api.zotero.org/users/1/items', async ({ request }) => {
+					if (new URL(request.url).searchParams.get('itemKey') !== unloadedItem.key) {
+						return;
+					}
+					unloadedItemRequests++;
+					await responseGate;
+					const items = isFound ? [unloadedItem] : [];
+					return HttpResponse.json(items, { headers: { 'Total-Results': String(items.length) } });
+				}),
+			);
+		};
+
+		beforeEach(() => {
+			unloadedItemRequests = 0;
+			window.jsdom.reconfigure({ url: `http://localhost/testuser/tags/to%20read/search/pathfinding/titleCreatorYear/items/J489T6X3,${unloadedItem.key}/item-list` });
+		});
+
+		test.each([
+			['Create Bibliography', 'Bibliography', /Example, Ann\./],
+			['Create Citations', 'Copy Citation', /\(.*Example.*\)/],
+		])('%s loads it before generating the output', async (buttonName, dialogName, expectedOutput) => {
+			serveUnloadedItem(true);
+			renderWithProviders(<MainZotero />, { preloadedState: state });
+			await waitForPosition();
+
+			await userEvent.click(screen.getByRole('button', { name: buttonName }));
+			const dialog = await screen.findByRole('dialog', { name: dialogName });
+
+			expect(await findByText(dialog, expectedOutput)).toBeInTheDocument();
+			expect(unloadedItemRequests).toBe(1);
+		});
+
+		test.each([
+			['Create Bibliography', 'Bibliography'],
+			['Create Citations', 'Copy Citation'],
+		])('%s closes the modal if it cannot be loaded', async (buttonName, dialogName) => {
+			let releaseResponse;
+			serveUnloadedItem(false, new Promise(resolve => { releaseResponse = resolve; }));
+			renderWithProviders(<MainZotero />, { preloadedState: state });
+			await waitForPosition();
+
+			await userEvent.click(screen.getByRole('button', { name: buttonName }));
+			// a busy modal shows only a spinner backdrop until its items are loaded
+			await waitFor(() => expect(unloadedItemRequests).toBe(1));
+			expect(document.querySelector('.modal-backdrop.loading')).toBeInTheDocument();
+			releaseResponse();
+
+			expect(await screen.findByText('Some of the selected items could not be loaded.')).toBeInTheDocument();
+			await waitFor(() => expect(document.querySelector('.modal-backdrop.loading')).not.toBeInTheDocument());
+			expect(screen.queryByRole('dialog', { name: dialogName })).not.toBeInTheDocument();
+			expect(unloadedItemRequests).toBe(1);
+		});
+	});
+
 	test('Subscribe to feed using toolbar button', async () => {
 		renderWithProviders(<MainZotero />, { preloadedState: state });
 		await waitForPosition();

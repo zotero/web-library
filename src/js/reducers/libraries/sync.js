@@ -8,7 +8,6 @@ import {
 const defaultState = {
 	version: 0,
 	isSynced: true,
-	requestsPending: 0,
 	isCatchingUp: false,
 	pendingTarget: null,
 };
@@ -16,10 +15,7 @@ const defaultState = {
 const sync = (state = defaultState, action) => {
 	const newState = { ...state };
 
-	if(action.type && action.type.startsWith('REQUEST_')) {
-		newState.requestsPending++;
-	} else if(action.type && action.type.startsWith('RECEIVE_')) {
-		newState.requestsPending--;
+	if(action.type && action.type.startsWith('RECEIVE_')) {
 		if('responses' in action && action.responses && action.responses.length) {
 			newState.version = (action.responses.reduce((curMax, response) =>
 				response.getVersion() > curMax.getVersion() ? response : curMax, action.responses[0])
@@ -28,8 +24,6 @@ const sync = (state = defaultState, action) => {
 			newState.version = Math.max(action.response.getVersion(), state.version);
 		}
 	} else if(action.type && action.type.startsWith('ERROR_')) {
-		newState.requestsPending--;
-
 		if(typeof action.error?.response?.getVersion?.() !== 'undefined') {
 			newState.version = Math.max(action.error.response.getVersion(), state.version);
 		}
@@ -37,8 +31,6 @@ const sync = (state = defaultState, action) => {
 		if(action.error?.response?.status === 412) {
 			newState.isSynced = false;
 		}
-	} else if(action.type && action.type.startsWith('DROP_')) {
-		newState.requestsPending--;
 	} else if(action.type === STREAMING_REMOTE_LIBRARY_UPDATE) {
 		newState.version = Math.max(action.version, state.version);
 	} else if(action.type === BEGIN_CATCHUP) {

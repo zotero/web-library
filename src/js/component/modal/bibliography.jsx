@@ -9,7 +9,7 @@ import cx from 'classnames';
 import { BIBLIOGRAPHY } from '../../constants/modals';
 import { focusOnModalOpen } from '../../common/modal-focus';
 import { stripTagsUsingDOM } from '../../common/format';
-import { toggleModal, fetchItemKeys, fetchCSLStyle, bibliographyFromItems, triggerSelectMode, fetchItemsByKeys } from '../../actions';
+import { toggleModal, fetchItemKeys, fetchCSLStyle, bibliographyFromItems, triggerSelectMode, loadModalItems } from '../../actions';
 import CitationOptions from '../citation-options';
 import Modal from '../ui/modal';
 import RadioSet from '../form/radio-set';
@@ -23,7 +23,6 @@ const BibliographyModal = () => {
 	const citationLocale = useSelector(state => state.preferences.citationLocale);
 	const collectionKey = useSelector(state => state.modal.collectionKey);
 	const libraryKey = useSelector(state => state.modal.libraryKey);
-	const requestsPending = useSelector(state => state.libraries[libraryKey]?.sync?.requestsPending);
 	const itemKeys = useSelector(state => state.modal.itemKeys);
 	const prevItemKeys = usePrevious(itemKeys);
 	const itemsLookup = useSelector(state => state.libraries[libraryKey]?.dataObjects);
@@ -49,6 +48,7 @@ const BibliographyModal = () => {
 
 	const copyToClipboardRef = useRef(null);
 	const dropdownTimer = useRef(null);
+	const requestedItemKeys = useRef(null);
 
 	const makeOutput = useCallback(async () => {
 		if(!libraryKey || !itemKeys) {
@@ -162,12 +162,17 @@ const BibliographyModal = () => {
 		}
 	}, [isOpen, makeOutput, styleXml, wasOpen, isItemsReady]);
 
+	// load missing items once per set of item keys, and again each time the modal opens
 	useEffect(() => {
-		if (!isItemsReady && hasMissingItems && requestsPending === 0) {
-			const missingKeys = itemKeys.filter(key => !(key in itemsLookup));
-			dispatch(fetchItemsByKeys(missingKeys, {}, { current: { libraryKey } }));
+		if (!isOpen) {
+			requestedItemKeys.current = null;
+			return;
 		}
-	}, [dispatch, hasMissingItems, isItemsReady, itemKeys, itemsLookup, libraryKey, requestsPending]);
+		if (hasMissingItems && requestedItemKeys.current !== itemKeys) {
+			requestedItemKeys.current = itemKeys;
+			dispatch(loadModalItems(BIBLIOGRAPHY, itemKeys, libraryKey));
+		}
+	}, [dispatch, hasMissingItems, isOpen, itemKeys, libraryKey]);
 
 	// regenerate bibliography when modal opens with some items initially missing and have been fetched
 	useEffect(() => {
