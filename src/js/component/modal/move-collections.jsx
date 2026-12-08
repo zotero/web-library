@@ -105,6 +105,7 @@ const MoveCollectionsModal = () => {
 					<Button
 						icon
 						className="close"
+						title="Close Dialog"
 						onClick={ handleCancel }
 					>
 						<Icon type={ '16/close' } width="16" height="16" />

@@ -350,4 +350,14 @@ describe('Basic UI', () => {
 		expect(artworkTypeBtn.compareDocumentPosition(patentTypeBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 		expect(patentTypeBtn.compareDocumentPosition(softwareTypeBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 	});
+
+	test('Dismissing a message removes it', async () => {
+		const state = { ...libraryViewState, errors: [{ id: 1, type: 'error', message: 'Test error message' }] };
+		renderWithProviders(<MainZotero />, { preloadedState: state });
+		await waitForPosition();
+
+		const message = screen.getByText('Test error message');
+		await userEvent.click(getByRole(message, 'button', { name: 'Dismiss' }));
+		expect(screen.queryByText('Test error message')).not.toBeInTheDocument();
+	});
 });

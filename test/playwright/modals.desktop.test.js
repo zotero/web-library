@@ -1328,3 +1328,62 @@ test.describe('Desktop Modals -- unfetched selected items', () => {
 		});
 	}
 });
+
+test.describe('Desktop Modal Close Button', () => {
+	let server;
+
+	test.afterEach(async () => {
+		await closeServer(server);
+	});
+
+	// Export is left out: on desktop it closes itself as soon as it opens
+	const dialogs = [
+		{
+			name: 'Manage Tags',
+			handlers: [makeCustomHandler('/api/users/1/tags', testUserManageTags, { totalResults: testUserManageTags.length })],
+			open: async page => {
+				await page.getByRole('button', { name: 'Tag Selector Options' }).click();
+				await page.getByRole('menuitem', { name: 'Manage Tags' }).click();
+			},
+		},
+		{
+			name: 'Select Collection',
+			open: async page => {
+				const aiTreeItem = page.getByRole('treeitem', { name: 'AI' });
+				await aiTreeItem.hover();
+				await aiTreeItem.getByTitle('More').click();
+				await page.getByRole('menuitem', { name: 'Move Collection' }).click();
+			},
+		},
+		{
+			name: 'Copy Citation',
+			open: page => page.getByRole('button', { name: 'Create Citations' }).click(),
+		},
+		{
+			name: 'Bibliography',
+			open: page => page.getByRole('button', { name: 'Create Bibliography' }).click(),
+		},
+		{
+			name: 'Citation Style Installer',
+			handlers: [makeCustomHandler('/_styles', [])],
+			open: async page => {
+				await page.getByRole('button', { name: 'Create Bibliography' }).click();
+				await page.getByRole('dialog', { name: 'Bibliography' }).getByRole('combobox', { name: 'Citation Style' }).click();
+				await page.getByRole('option', { name: /other styles available/ }).click();
+			},
+		},
+	];
+
+	for (const { name, handlers = [], open } of dialogs) {
+		test(`${name} dialog closes with its "Close Dialog" button`, async ({ page, serverPort }) => {
+			server = await loadFixtureState('desktop-test-user-item-view', serverPort, page, handlers);
+
+			await open(page);
+			const dialog = page.getByRole('dialog', { name });
+			await expect(dialog).toBeVisible();
+
+			await dialog.getByRole('button', { name: 'Close Dialog' }).click();
+			await expect(dialog).toHaveCount(0);
+		});
+	}
+});

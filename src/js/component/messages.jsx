@@ -21,7 +21,7 @@ const Message = ({ type, id, message, cta }) => {
 				&nbsp;<a href={ cta.href }>{ cta.label }</a>
 				</Fragment>
 			)}
-			<Button icon onClick={ handleClick }>
+			<Button icon title="Dismiss" onClick={ handleClick }>
 				<Icon type={ '16/close' } width="16" height="16" />
 			</Button>
 		</li>

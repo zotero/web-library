@@ -238,6 +238,7 @@ const StyleInstallerModal = () => {
 							<Button
 								icon
 								className="close"
+								title="Close Dialog"
 								onClick={handleClose}
 							>
 								<Icon type={'16/close'} width="16" height="16" />
