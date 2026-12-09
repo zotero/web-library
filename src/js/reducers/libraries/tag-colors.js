@@ -13,7 +13,7 @@ const tagColors = (state = {}, action) => {
 				lookup: indexByKey(action.value ?? [], 'name', ({ color }) => color)
 			} : state;
 		case RECEIVE_DELETE_LIBRARY_SETTINGS:
-			return { value: [], lookup: {} };
+			return action.settingsKey === 'tagColors' ? { value: [], lookup: {} } : state;
 		default:
 			return state;
 	}
