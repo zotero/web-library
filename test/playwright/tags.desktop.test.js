@@ -1,7 +1,8 @@
 import { test, expect } from '../utils/playwright-fixtures.js';
-import { closeServer, getServer, generateTestItems, generateTestTags, makeCustomHandler, makeGate, makePaginatedHandler } from '../utils/fixed-state-server.js';
+import { closeServer, getServer, generateTestItems, generateTestTags, loadFixtureState, makeCustomHandler, makeGate, makePaginatedHandler } from '../utils/fixed-state-server.js';
 import { getPatchedState, getStateWithout } from '../utils/state.js';
 import { waitForLoad } from '../utils/common.js';
+import testUserManageTags from '../fixtures/response/test-user-manage-tags.json' with { type: 'json' };
 
 // Navigate to an arbitrary path (e.g. a URL with a pre-selected tag) on a fixed-state server.
 async function loadFixtureAtPath(stateName, path, serverPort, page, handlers = [], opts = {}) {
@@ -322,5 +323,43 @@ test.describe('Desktop Tag Selector -- coloured tag keys', () => {
 			{ key: 'C74GF3H6', tags: [{ tag: 'cute' }] },
 			{ key: unfetchedItem.key, tags: [{ tag: 'cute' }] },
 		]);
+	});
+});
+
+test.describe('Desktop Tag Colors', () => {
+	let server;
+
+	test.afterEach(async () => {
+		await closeServer(server);
+	});
+
+	test('Removing a tag color that conflicts with a remote change reloads the library', async ({ page, serverPort }) => {
+		let isWriteAttempted = false;
+		const rejectTagColorsWrite = (req, resp) => {
+			if (new URL(req.url, 'http://localhost').pathname !== '/api/users/1/settings/tagColors' || req.method !== 'PUT') {
+				return false;
+			}
+			isWriteAttempted = true;
+			resp.statusCode = 412;
+			resp.setHeader('Last-Modified-Version', '1000001');
+			resp.end();
+			return true;
+		};
+		const handlers = [
+			rejectTagColorsWrite,
+			makeCustomHandler('/api/users/1/tags', testUserManageTags, { totalResults: testUserManageTags.length }),
+			makeCustomHandler('/api/', [], { totalResults: 0 }), // the library reloads after the conflict
+		];
+		server = await loadFixtureState('desktop-test-user-item-view', serverPort, page, handlers);
+
+		await page.getByRole('button', { name: 'Tag Selector Options' }).click();
+		await page.getByRole('menuitem', { name: 'Manage Tags' }).click();
+		const modal = page.getByRole('dialog', { name: 'Manage Tags' });
+		const tagItem = modal.getByRole('list', { name: 'Tags' }).getByRole('listitem', { name: 'to read' });
+		await tagItem.getByRole('button', { name: 'More' }).click();
+		await page.getByRole('menuitem', { name: 'Remove Color' }).click();
+
+		await expect.poll(() => isWriteAttempted).toBe(true);
+		await expect(page.getByText('The library was modified remotely and has been reloaded to show current data.')).toBeVisible();
 	});
 });

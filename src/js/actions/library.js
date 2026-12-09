@@ -46,7 +46,7 @@ const fetchLibrarySettings = (libraryKey, settingsKey) => {
 }
 
 
-const updateLibrarySettings = (settingsKey, value, libraryKey = null, options) => {
+const updateLibrarySettings = (settingsKey, value, libraryKey = null, options = {}) => {
 	return async (dispatch, getState) => {
 		libraryKey = libraryKey ?? getState().current.libraryKey;
 		const id = requestTracker.id++;
@@ -73,7 +73,7 @@ const queueUpdateLibrarySettings = (settingsKey, value, libraryKey, options, { r
 			const state = getState();
 			const config = state.config;
 			const oldValue = state.libraries?.[libraryKey].settings?.entries?.[settingsKey];
-			const version = options?.version ?? oldValue?.version ?? 0;
+			const version = options.version ?? oldValue?.version ?? 0;
 
 			if (oldValue?.value === value) {
 				dispatch({
