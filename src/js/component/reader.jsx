@@ -167,8 +167,8 @@ const Reader = () => {
 	const location = useSelector(state => state.current.location);
 	const pageIndexSettingKey = getLastPageIndexSettingKey(attachmentKey, libraryKey);
 	const { value: locationValue, update: updateLocationValueSync } = useTrackedSettingsKey(pageIndexSettingKey, userLibraryKey);
-	const customThemes = useSelector(state => state.libraries[libraryKey]?.settings?.entries?.readerCustomThemes?.value);
-	const isFetchingCustomThemes = useSelector(state => state.libraries[libraryKey]?.settings?.entries?.readerCustomThemes?.isFetching ?? false);
+	const customThemes = useSelector(state => state.libraries[userLibraryKey]?.settings?.entries?.readerCustomThemes?.value);
+	const isFetchingCustomThemes = useSelector(state => state.libraries[userLibraryKey]?.settings?.entries?.readerCustomThemes?.isFetching ?? false);
 	const attachmentItem = useSelector(state => state.libraries[libraryKey]?.items[attachmentKey]);
 	const isFetchingUrl = useSelector(state => state.libraries[libraryKey]?.attachmentsUrl[attachmentKey]?.isFetching ?? false);
 	const url = useSelector(state => state.libraries[libraryKey]?.attachmentsUrl[attachmentKey]?.url);
