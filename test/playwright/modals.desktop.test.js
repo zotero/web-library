@@ -6,6 +6,16 @@ import identifierSearchResults from '../fixtures/response/identifier-search-web-
 import itemsInCollectionAlgorithms from '../fixtures/response/test-user-get-items-in-collection-algorithms.json' with { type: 'json' };
 import testUserAddItemToCollection from '../fixtures/response/test-user-add-item-to-collection.json' with { type: 'json' };
 
+// Tab enters the collection tree at the selected collection, Dogs, three nodes below AI
+async function tabToAIInCollectionTree(page) {
+	await page.keyboard.press('Tab');
+	await expect(page.getByRole('treeitem', { name: 'Dogs' })).toBeFocused();
+	for(let i = 0; i < 3; i++) {
+		await page.keyboard.press('ArrowUp');
+	}
+	await expect(page.getByRole('treeitem', { name: 'AI' })).toBeFocused();
+}
+
 test.describe('Desktop Modal Focus Management', () => {
 	let server;
 
@@ -561,10 +571,7 @@ test.describe('Desktop Modal Focus Management', () => {
 		await expect(page.getByRole('searchbox', { name: 'Title, Creator, Year' })).toBeFocused();
 
 		// Focus the collection tree and navigate to "AI" collection
-		await page.keyboard.press('Tab');
-		await expect(page.getByRole('treeitem', { name: 'My Library' })).toBeFocused();
-		await page.keyboard.press('ArrowDown');
-		await expect(page.getByRole('treeitem', { name: 'AI' })).toBeFocused();
+		await tabToAIInCollectionTree(page);
 
 		// ArrowRight to reach the "More" button
 		await page.keyboard.press('ArrowRight');
@@ -844,10 +851,7 @@ test.describe('Desktop Modal Focus Management', () => {
 		await expect(page.getByRole('searchbox', { name: 'Title, Creator, Year' })).toBeFocused();
 
 		// Navigate to "AI" collection
-		await page.keyboard.press('Tab');
-		await expect(page.getByRole('treeitem', { name: 'My Library' })).toBeFocused();
-		await page.keyboard.press('ArrowDown');
-		await expect(page.getByRole('treeitem', { name: 'AI' })).toBeFocused();
+		await tabToAIInCollectionTree(page);
 
 		// Press ArrowRight to reach the "More" button, open the dropdown
 		await page.keyboard.press('ArrowRight');
@@ -882,10 +886,7 @@ test.describe('Desktop Modal Focus Management', () => {
 		await expect(page.getByRole('searchbox', { name: 'Title, Creator, Year' })).toBeFocused();
 
 		// Navigate to "AI" collection
-		await page.keyboard.press('Tab');
-		await expect(page.getByRole('treeitem', { name: 'My Library' })).toBeFocused();
-		await page.keyboard.press('ArrowDown');
-		await expect(page.getByRole('treeitem', { name: 'AI' })).toBeFocused();
+		await tabToAIInCollectionTree(page);
 
 		// Press ArrowRight to reach the "More" button, open the dropdown
 		await page.keyboard.press('ArrowRight');

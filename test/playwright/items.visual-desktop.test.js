@@ -20,13 +20,8 @@ test.describe('Desktop Snapshots', () => {
 
 	test('should render selected collection with focused More button', async ({ page, serverPort }) => {
 		server = await loadFixtureState('desktop-test-user-item-view', serverPort, page);
-		// Tab to activate keyboard mode and focus the collection tree
+		// Tab activates keyboard mode and enters the collection tree at the selected collection, "Dogs"
 		await page.keyboard.press('Tab');
-		// Navigate down to the collection "Dogs" (selected)
-		await page.keyboard.press('ArrowDown');
-		await page.keyboard.press('ArrowDown');
-		await page.keyboard.press('ArrowDown');
-		await page.keyboard.press('ArrowDown');
 		await expect(page.getByRole('treeitem', { name: 'Dogs' })).toBeFocused();
 		// Press ArrowRight to open the subtree ("Dogs" collection has subcollections)
 		await page.keyboard.press('ArrowRight');

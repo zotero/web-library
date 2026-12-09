@@ -163,6 +163,8 @@ const LibraryNode = props => {
 	);
 }
 
+const initialFocusSelectors = ['.picked > .item-container', '.selected > .item-container'];
+
 const Libraries = forwardRef((props, ref) => {
 	const { excludeLibraries, includeLibraries, pickerMode, libraryKey,
 		collectionKey, itemsSource, picked, view } = props;
@@ -172,9 +174,8 @@ const Libraries = forwardRef((props, ref) => {
 	const treeRef = useRef();
 	const mouseDownTracker = useRef(false);
 	const prevLibraryKey = usePrevious(libraryKey);
-	// focusing the picked node also scrolls it into view
-	const { focusBySelector, focusNext, focusPrev, receiveBlur, receiveFocus } = useFocusManager(
-		treeRef, { initialQuerySelector: pickerMode ? '.picked > .item-container' : null, isCarousel: false }
+	const { focusBySelector, focusNext, focusPrev, receiveBlur, receiveFocus, resetLastFocused } = useFocusManager(
+		treeRef, { initialQuerySelector: initialFocusSelectors, isCarousel: false }
 	);
 
 	const filteredLibraries = useMemo(
@@ -272,6 +273,13 @@ const Libraries = forwardRef((props, ref) => {
 		receiveBlur(ev);
 	}, [receiveBlur]);
 
+	// a node clicked after keyboard navigation replaces the node remembered from it
+	const handleMouseDown = useCallback(ev => {
+		if(ev.target.closest('[role="treeitem"]')) {
+			resetLastFocused();
+		}
+	}, [resetLastFocused]);
+
 	const handleGlobalMouseDown = useCallback(() => {
 		mouseDownTracker.current = true;
 	}, []);
@@ -330,6 +338,7 @@ const Libraries = forwardRef((props, ref) => {
 			className={cx('collection-tree', { 'picker-mode': pickerMode }) }
 			onFocus={ isTouchOrSmall ? noop : handleFocus }
 			onBlur={ isTouchOrSmall ? noop : handleBlur }
+			onMouseDown={ isTouchOrSmall ? noop : handleMouseDown }
 			tabIndex={ 0 }
 			ref={ treeRef }
 		>

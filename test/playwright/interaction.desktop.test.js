@@ -20,6 +20,16 @@ function generateLibraryItems() {
 	return generateTestItems(83, { keyPrefix: 'UNFCH', titlePrefix: 'Unfetched Item' });
 }
 
+// Tab enters the collection tree at the selected collection, Dogs, three nodes below AI
+async function tabToAIInCollectionTree(page) {
+	await page.keyboard.press('Tab');
+	await expect(page.getByRole('treeitem', { name: 'Dogs' })).toBeFocused();
+	for(let i = 0; i < 3; i++) {
+		await page.keyboard.press('ArrowUp');
+	}
+	await expect(page.getByRole('treeitem', { name: 'AI' })).toBeFocused();
+}
+
 // The highlight key is Control on Windows and Alt elsewhere. Desktop Chrome and Desktop Firefox report a
 // Windows user agent.
 function getHighlightKey(page) {
@@ -130,8 +140,9 @@ test.describe('Desktop Interaction', () => {
 
 		await expect(await page.getByRole('searchbox', { name: 'Title, Creator, Year' })).toBeFocused();
 
+		// the tree is entered at the selected collection
 		await page.keyboard.press('Tab');
-		await expect(await page.getByRole('treeitem', { name: 'My Library' })).toBeFocused();
+		await expect(await page.getByRole('treeitem', { name: 'Dogs' })).toBeFocused();
 
 		await page.keyboard.press('Tab');
 		await expect(await page.getByRole('button', {name: 'Collapse Tag Selector'})).toBeFocused();
@@ -189,7 +200,7 @@ test.describe('Desktop Interaction', () => {
 		await expect(await page.getByRole('button', {name: 'Collapse Tag Selector'})).toBeFocused();
 
 		await page.keyboard.press('Shift+Tab');
-		await expect(await page.getByRole('treeitem', {name: 'My Library'})).toBeFocused();
+		await expect(await page.getByRole('treeitem', {name: 'Dogs'})).toBeFocused();
 
 		await page.keyboard.press('Shift+Tab');
 		await expect(await page.getByRole('searchbox', {name: 'Title, Creator, Year'})).toBeFocused();
@@ -344,7 +355,12 @@ test.describe('Desktop Interaction', () => {
 
 		await page.keyboard.press('Tab');
 		await expect(page.locator('html')).toHaveClass(/keyboard/);
-		await expect(page.getByRole('treeitem', {name: 'My Library'})).toBeFocused();
+		await expect(page.getByRole('treeitem', {name: 'Dogs'})).toBeFocused();
+
+		for(const name of ['Board Games', 'Algorithms', 'AI', 'My Library']) {
+			await page.keyboard.press('ArrowUp');
+			await expect(page.getByRole('treeitem', { name })).toBeFocused();
+		}
 
 		await page.keyboard.press('ArrowRight');
 		await expect(page.getByRole('button', {name: 'Add Collection'})).toBeFocused();
@@ -354,15 +370,44 @@ test.describe('Desktop Interaction', () => {
 		await expect(page.getByRole('treeitem', {name: 'AI'})).toBeFocused();
 	});
 
+	test('Focus returns to the collection tree node last reached with the arrow keys', async ({ page, serverPort }) => {
+		server = await loadFixtureState('desktop-test-user-item-view', serverPort, page);
+		await expect(page.getByRole('searchbox', { name: 'Title, Creator, Year' })).toBeFocused();
+
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('treeitem', { name: 'Dogs' })).toBeFocused();
+		await page.keyboard.press('ArrowUp');
+		await expect(page.getByRole('treeitem', { name: 'Board Games' })).toBeFocused();
+
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('button', { name: 'Collapse Tag Selector' })).toBeFocused();
+		await page.keyboard.press('Shift+Tab');
+		await expect(page.getByRole('treeitem', { name: 'Board Games' })).toBeFocused();
+	});
+
+	test('Focus returns to the clicked collection tree node rather than the one reached with the arrow keys', async ({ page, serverPort }) => {
+		server = await loadFixtureState('desktop-test-user-item-view', serverPort, page);
+		await expect(page.getByRole('searchbox', { name: 'Title, Creator, Year' })).toBeFocused();
+
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('treeitem', { name: 'Dogs' })).toBeFocused();
+		await page.keyboard.press('ArrowUp');
+		await expect(page.getByRole('treeitem', { name: 'Board Games' })).toBeFocused();
+
+		// Dogs is already selected, so only the click itself makes focus return there
+		await page.getByRole('treeitem', { name: 'Dogs' }).click();
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('button', { name: 'Collapse Tag Selector' })).toBeFocused();
+		await page.keyboard.press('Shift+Tab');
+		await expect(page.getByRole('treeitem', { name: 'Dogs' })).toBeFocused();
+	});
+
 	test('Focus returns to dropdown toggle on Escape in collection tree', async ({ page, serverPort }) => {
 		server = await loadFixtureState('desktop-test-user-item-view', serverPort, page);
 
 		// Wait for the page to be ready, then tab into the collection tree
 		await expect(page.getByRole('searchbox', { name: 'Title, Creator, Year' })).toBeFocused();
-		await page.keyboard.press('Tab');
-		await expect(page.getByRole('treeitem', { name: 'My Library' })).toBeFocused();
-		await page.keyboard.press('ArrowDown');
-		await expect(page.getByRole('treeitem', { name: 'AI' })).toBeFocused();
+		await tabToAIInCollectionTree(page);
 
 		// ArrowRight to reach the "More" button
 		await page.keyboard.press('ArrowRight');
@@ -385,10 +430,7 @@ test.describe('Desktop Interaction', () => {
 
 		// Tab into collection tree, navigate to "AI"
 		await expect(page.getByRole('searchbox', { name: 'Title, Creator, Year' })).toBeFocused();
-		await page.keyboard.press('Tab');
-		await expect(page.getByRole('treeitem', { name: 'My Library' })).toBeFocused();
-		await page.keyboard.press('ArrowDown');
-		await expect(page.getByRole('treeitem', { name: 'AI' })).toBeFocused();
+		await tabToAIInCollectionTree(page);
 
 		// ArrowRight to reach the "More" button
 		await page.keyboard.press('ArrowRight');
@@ -409,10 +451,7 @@ test.describe('Desktop Interaction', () => {
 
 		// Tab into collection tree, navigate to "AI"
 		await expect(page.getByRole('searchbox', { name: 'Title, Creator, Year' })).toBeFocused();
-		await page.keyboard.press('Tab');
-		await expect(page.getByRole('treeitem', { name: 'My Library' })).toBeFocused();
-		await page.keyboard.press('ArrowDown');
-		await expect(page.getByRole('treeitem', { name: 'AI' })).toBeFocused();
+		await tabToAIInCollectionTree(page);
 
 		// ArrowRight to reach the "More" button (without opening)
 		await page.keyboard.press('ArrowRight');
@@ -428,10 +467,7 @@ test.describe('Desktop Interaction', () => {
 
 		// Tab into collection tree, navigate to "AI"
 		await expect(page.getByRole('searchbox', { name: 'Title, Creator, Year' })).toBeFocused();
-		await page.keyboard.press('Tab');
-		await expect(page.getByRole('treeitem', { name: 'My Library' })).toBeFocused();
-		await page.keyboard.press('ArrowDown');
-		await expect(page.getByRole('treeitem', { name: 'AI' })).toBeFocused();
+		await tabToAIInCollectionTree(page);
 
 		// ArrowRight to reach the "More" button, open the dropdown
 		await page.keyboard.press('ArrowRight');
@@ -596,10 +632,7 @@ test.describe('Desktop Interaction', () => {
 
 		// Navigate to "AI" and open its dot menu via keyboard (the "More" button
 		// is only visible on hover/:focus-within)
-		await page.keyboard.press('Tab');
-		await expect(page.getByRole('treeitem', { name: 'My Library' })).toBeFocused();
-		await page.keyboard.press('ArrowDown');
-		await expect(page.getByRole('treeitem', { name: 'AI' })).toBeFocused();
+		await tabToAIInCollectionTree(page);
 		await page.keyboard.press('ArrowRight');
 		await expect(page.getByTitle('More').first()).toBeFocused();
 		await page.keyboard.press('Enter');
@@ -620,10 +653,7 @@ test.describe('Desktop Interaction', () => {
 
 		// Tab into collection tree, navigate to "AI"
 		await expect(page.getByRole('searchbox', { name: 'Title, Creator, Year' })).toBeFocused();
-		await page.keyboard.press('Tab');
-		await expect(page.getByRole('treeitem', { name: 'My Library' })).toBeFocused();
-		await page.keyboard.press('ArrowDown');
-		await expect(page.getByRole('treeitem', { name: 'AI' })).toBeFocused();
+		await tabToAIInCollectionTree(page);
 
 		// ArrowRight to reach the "More" button
 		await page.keyboard.press('ArrowRight');
