@@ -19,7 +19,7 @@ const countNewCollections = (action, state) => {
 	}
 
 	const count = action.collections
-		.filter(collection => !(collection.key in state.keys))
+		.filter(collection => !state.keys.includes(collection.key))
 		.length;
 	return count;
 }
