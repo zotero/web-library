@@ -248,11 +248,11 @@ const sortItemsSecondary = (sortBy, sortDirection) => {
 	}
 };
 
-const getAttachmentUrl = (itemKey, forceFresh = false) => {
+const getAttachmentUrl = (itemKey, forceFresh = false, libraryKey = null) => {
 	return async (dispatch, getState) => {
 		const state = getState();
-		const { libraryKey } = state.current;
-		const attachmentURLdata = state.libraries[state.current.libraryKey]?.attachmentsUrl[itemKey];
+		libraryKey = libraryKey ?? state.current.libraryKey;
+		const attachmentURLdata = state.libraries[libraryKey]?.attachmentsUrl[itemKey];
 
 		try {
 			const isURLFresh = !forceFresh && (attachmentURLdata && Date.now() - attachmentURLdata.timestamp < 60000);
@@ -333,15 +333,14 @@ const fetchSource = ({ startIndex, stopIndex, ...rest }) => {
 }
 
 //@TODO: improve redundancy to intermittent failure (see fetchAllItemsSince)
-const fetchAllChildItems = (itemKey, queryOptions = {}, overrides) => {
+const fetchAllChildItems = (itemKey, libraryKey, queryOptions = {}) => {
 	return async (dispatch, getState) => {
 		let pointer = 0;
 		const limit = PAGE_SIZE;
+		const overrides = { current: { libraryKey } };
 
 		await dispatch(fetchItems('CHILD_ITEMS', { itemKey }, { ...queryOptions, start: pointer, limit }, overrides));
-		const state = getState();
-		const { libraryKey } = overrides && 'current' in overrides ? overrides.current : state.current;
-		const totalResults = state.libraries[libraryKey]?.itemsByParent[itemKey]?.totalResults ?? 0;
+		const totalResults = getState().libraries[libraryKey]?.itemsByParent[itemKey]?.totalResults ?? 0;
 		const requests = [];
 		pointer += limit;
 

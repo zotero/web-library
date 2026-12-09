@@ -9,6 +9,8 @@ import { getByRole, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event'
 import { PDFWorker } from '../src/js/common/pdf-worker.js';
 
+import { navigate, retrieveMetadata } from '../src/js/actions';
+import { setupStore } from '../src/js/store';
 import { renderWithProviders } from './utils/render';
 import { JSONtoState, getPachtedStateMultiple } from './utils/state';
 import { setupMSWLifecycle } from './utils/msw-lifecycle';
@@ -359,6 +361,31 @@ describe('Metadata Retrieval', () => {
 
 		expect(screen.getByRole('row', { name: 'attention-is-all-you-need.pdf' })).toHaveAttribute('aria-selected', 'true');
 		expect(screen.getByRole('button', { name: 'Retrieve Metadata' })).toBeDisabled();
+	});
+
+	test('Gets a fresh file URL from the original library when the file URL expired after switching library', async () => {
+		const store = setupStore(state);
+		const fileURLRequestedFrom = [];
+		server.use(
+			http.get('https://api.zotero.org/:libraryType/:libraryID/items/UMPPCXU4/file/view/url', ({ params }) => {
+				fileURLRequestedFrom.push(`${params.libraryType}/${params.libraryID}`);
+				return HttpResponse.text(fileURLRequestedFrom.length === 1 ?
+					'https://files.zotero.net/expired.pdf' : 'https://files.zotero.net/attention-is-all-you-need.pdf'
+				);
+			}),
+			http.get('https://files.zotero.net/expired.pdf', async () => {
+				await store.dispatch(navigate({ library: 'g5119976' }, true));
+				return new HttpResponse(null, { status: 410 });
+			}),
+			http.post('https://localhost/recognize/recognize', () => new HttpResponse(null, { status: 400 })),
+		);
+		PDFWorker.mockImplementation(() => {
+			return { getRecognizerData: mockedGetRecognizerData };
+		});
+
+		await store.dispatch(retrieveMetadata('UMPPCXU4', 'u1', 'test-task'));
+
+		expect(fileURLRequestedFrom).toEqual(['users/1', 'users/1']);
 	});
 
 });

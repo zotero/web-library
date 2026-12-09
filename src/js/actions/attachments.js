@@ -153,12 +153,12 @@ const exportAttachmentWithAnnotations = itemKey => {
 		});
 
 		try {
-			const attachmentURL = await dispatch(getAttachmentUrl(itemKey));
-			await dispatch(fetchAllChildItems(itemKey));
+			const attachmentURL = await dispatch(getAttachmentUrl(itemKey, false, libraryKey));
+			await dispatch(fetchAllChildItems(itemKey, libraryKey));
 			const state = getState();
 			const { pdfWorkerURL, pdfReaderCMapsURL, pdfReaderStandardFontsURL } = state.config;
-			const childItems = state.libraries[state.current.libraryKey]?.itemsByParent[itemKey]?.keys ?? [];
-			const allItems = state.libraries[state.current.libraryKey]?.items;
+			const childItems = state.libraries[libraryKey]?.itemsByParent[itemKey]?.keys ?? [];
+			const allItems = state.libraries[libraryKey]?.items;
 			const attachmentItem = allItems[itemKey];
 			if (attachmentItem.contentType !== 'application/pdf') {
 				throw new Error("Attachment is not a PDF");

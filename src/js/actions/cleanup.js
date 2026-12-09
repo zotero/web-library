@@ -15,7 +15,7 @@ const deleteUnusedEmbeddedImages = itemKey => {
 
 		try {
 			const parser = new DOMParser();
-			await dispatch(fetchAllChildItems(item.key, {}, { current: { libraryKey } }));
+			await dispatch(fetchAllChildItems(item.key, libraryKey));
 			const allChildItemsKeys = getState().libraries[libraryKey]?.itemsByParent[item.key]?.keys ?? [];
 
 			const embeddedImages = allChildItemsKeys

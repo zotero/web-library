@@ -51,4 +51,38 @@ test.describe('Export PDF with annotations', () => {
 			expect(exported.includes(`/Zotero:Key(${key})`), key).toBe(key !== EMPTY_RECTS_KEY);
 		}
 	});
+
+	test('Exports from the original library after switching library while the export is prepared', async ({ page, serverPort }) => {
+		const pdf = await fs.readFile(PDF_PATH);
+		const handlers = [
+			makeTextHandler('/api/users/1/items/K24TUDDL/file/view/url', `http://localhost:${serverPort}/_pdf/export.pdf`),
+			makeCustomHandler('/api/users/1/items/K24TUDDL/children', annotations),
+			makePDFHandler('/_pdf/export.pdf', pdf),
+			makeCustomHandler('/api/groups/5119976/settings/', { value: null, version: 1 }),
+			makeCustomHandler('/api/', [], { totalResults: 0 }),
+		];
+		server = await loadFixtureState('desktop-test-user-pdf-attachment-view-in-collection-view', serverPort, page, handlers);
+		const isChildItems = url => url.pathname === '/api/users/1/items/K24TUDDL/children';
+		let releaseChildItems;
+		const childItemsReleased = new Promise(resolve => { releaseChildItems = resolve; });
+		await page.route(isChildItems, async route => {
+			await childItemsReleased;
+			await route.fallback();
+		});
+
+		await page.getByRole('button', { name: 'Download Options' }).click();
+		const downloadPromise = page.waitForEvent('download');
+		const childItemsRequested = page.waitForRequest(request => isChildItems(new URL(request.url())));
+		await page.getByRole('listitem', { name: 'Download', exact: true }).click();
+		await childItemsRequested;
+		await page.getByRole('treeitem', { name: 'Animals' }).click();
+		await expect(page).toHaveURL(/\/groups\/5119976\//);
+		releaseChildItems();
+		const download = await downloadPromise;
+
+		const exported = (await fs.readFile(await download.path())).toString('latin1').replace(/[\r\n]/g, '');
+		for (const { key } of annotations) {
+			expect(exported.includes(`/Zotero:Key(${key})`), key).toBe(key !== EMPTY_RECTS_KEY);
+		}
+	});
 });

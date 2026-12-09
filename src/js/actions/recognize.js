@@ -11,11 +11,11 @@ const retrieveMetadata = (itemKey, libraryKey, backgroundTaskId) => {
 	return async (dispatch, getState) => {
 		dispatch({ type: BEGIN_RECOGNIZE_DOCUMENT, itemKey, libraryKey, backgroundTaskId });
 		const state = getState();
-		const attachmentItem = state.libraries[state.current.libraryKey]?.items?.[itemKey];
+		const attachmentItem = state.libraries[libraryKey]?.items?.[itemKey];
 		const originalFilename = attachmentItem.filename;
 		const originalTitle = attachmentItem.title;
 		try {
-			const recognizerData = await dispatch(getRecognizerData(itemKey));
+			const recognizerData = await dispatch(getRecognizerData(itemKey, libraryKey));
 			dispatch({ type: UPDATE_RECOGNIZE_DOCUMENT, itemKey, libraryKey, stage: 1 });
 			const recognizedItem = await dispatch(recognizePDF(recognizerData));
 
@@ -44,18 +44,18 @@ const retrieveMetadata = (itemKey, libraryKey, backgroundTaskId) => {
 
 
 // extract metadata from the PDF and send it to the recognizer server
-const getRecognizerData = itemKey => {
+const getRecognizerData = (itemKey, libraryKey) => {
 	return async (dispatch, getState) => {
 		const state = getState();
-		const attachmentItem = state.libraries[state.current.libraryKey]?.items?.[itemKey];
+		const attachmentItem = state.libraries[libraryKey]?.items?.[itemKey];
 		if (attachmentItem.contentType !== 'application/pdf') {
 			throw new Error("Attachment is not a PDF");
 		}
 
-		const attachmentURL = await dispatch(getAttachmentUrl(itemKey));
+		const attachmentURL = await dispatch(getAttachmentUrl(itemKey, false, libraryKey));
 		let response = await fetch(attachmentURL);
 		if (response.status === 410) {
-			const attachmentURL = await dispatch(getAttachmentUrl(itemKey, true));
+			const attachmentURL = await dispatch(getAttachmentUrl(itemKey, true, libraryKey));
 			response = await fetch(attachmentURL);
 		}
 
