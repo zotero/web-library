@@ -143,8 +143,9 @@ const RichEditor = memo(forwardRef((props, ref) => {
 		}
 	}, [isReadOnly, handleSubscription, handleImportImages, handleShowCitationItem, onEdit, onFocusBack, changeIfDifferent, focusEditor, dispatch]);
 
-	// handles iframe loaded once, installed on mount, never updated, doesn't need useCallback deps
+	// Uses the current props: the note can change while the editor is still loading.
 	const handleIframeLoaded = useCallback(() => {
+		lastSeenValue.current = value;
 		instanceLibraryKey.current = libraryKey;
 		iframeRef.current.contentWindow.postMessage({
 			action: 'init',
@@ -155,7 +156,7 @@ const RichEditor = memo(forwardRef((props, ref) => {
 			value, isAttachmentNote,
 			colorScheme,
 		}, "*");
-	}, []); // eslint-disable-line react-hooks/exhaustive-deps
+	}, [colorScheme, id, isAttachmentNote, isReadOnly, isTouchOrSmall, libraryKey, value]);
 
 	useImperativeHandle(ref, () => ({
 		focus: () => {

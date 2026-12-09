@@ -1056,6 +1056,42 @@ test.describe('Desktop Interaction', () => {
 		await expect(noteItem).toBeFocused();
 	});
 
+	test('Note editor shows the note selected while the editor was loading', async ({ page, serverPort }) => {
+		const makeChildNote = (key, text) => ({
+			key, version: 100,
+			library: { type: 'user', id: 1, name: 'testuser', links: {} },
+			links: {}, meta: {},
+			data: {
+				key, version: 100, itemType: 'note', parentItem: 'C74GF3H6', note: `<p>${text}</p>`,
+				tags: [], collections: [], relations: {},
+			},
+		});
+		server = await loadFixtureState('desktop-test-user-library-view', serverPort, page, [
+			makeCustomHandler('/api/users/1/items/C74GF3H6/children', [
+				makeChildNote('NOTE0001', 'First note'), makeChildNote('NOTE0002', 'Second note')
+			], { totalResults: 2 }),
+			// leaving a note looks up its embedded images
+			makeCustomHandler('/api/users/1/items/NOTE0001/children', [], { totalResults: 0 }),
+		]);
+		let releaseEditor;
+		const editorReleased = new Promise(resolve => { releaseEditor = resolve; });
+		await page.route(url => url.pathname.endsWith('/note-editor/editor.html'), async route => {
+			await editorReleased;
+			await route.fallback();
+		});
+
+		await page.locator('[role="row"][data-index="0"]').click();
+		await page.getByRole('tab', { name: 'Notes' }).click();
+		const notesPanel = page.getByRole('tabpanel', { name: 'Notes' });
+		await notesPanel.locator('.note', { hasText: 'First note' }).click();
+		await notesPanel.locator('.note', { hasText: 'Second note' }).click();
+		await expect(notesPanel.locator('.note', { hasText: 'Second note' })).toHaveClass(/selected/);
+		releaseEditor();
+
+		const editor = notesPanel.locator('.rich-editor iframe').contentFrame().locator('[contenteditable="true"]').first();
+		await expect(editor).toHaveText('Second note');
+	});
+
 	test('PageDown into unfetched items selects the target row once loaded', async ({ page, serverPort }) => {
 		const libraryItems = generateLibraryItems();
 		const handlers = [
