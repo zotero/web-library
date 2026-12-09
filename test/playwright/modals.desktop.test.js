@@ -1212,6 +1212,74 @@ test.describe('Desktop Modals -- waiting for writes', () => {
 		await expect(modal).toHaveCount(0);
 	});
 
+	// Fails the first item write and answers the later ones as successful
+	const failFirstItemWrite = async page => {
+		let writeCount = 0;
+		await page.route(url => url.pathname === '/api/users/1/items', async route => {
+			if(route.request().method() !== 'POST') {
+				return route.fallback();
+			}
+			if(writeCount++ === 0) {
+				return route.fulfill({ status: 400, contentType: 'text/plain', body: 'Test failure' });
+			}
+			const patches = route.request().postDataJSON();
+			return route.fulfill({
+				contentType: 'application/json',
+				headers: { 'Last-Modified-Version': '2000' },
+				body: JSON.stringify({
+					success: Object.fromEntries(patches.map((patch, index) => [index, patch.key])),
+					successful: Object.fromEntries(patches.map((patch, index) => [index, { key: patch.key, version: 2000, data: { ...patch, version: 2000 } }])),
+					unchanged: {},
+					failed: {},
+				}),
+			});
+		});
+	};
+
+	test('Change Parent Item modal stays open when changing the parent fails', async ({ page, serverPort }) => {
+		server = await loadFixtureState('desktop-test-user-attachment-in-collection-view', serverPort, page, [
+			makeTextHandler('/api/users/1/items/37V7V4NT/file/view/url', 'https://files.zotero.net/abcdefgh/18726.html'),
+			makeTextHandler('/api/users/1/items/K24TUDDL/file/view/url', 'https://files.zotero.net/abcdefgh/Silver%20-%202005%20-%20Cooperative%20pathfinding.pdf'),
+			makeCustomHandler('/api/users/1/collections/CSB4KZUU/items/top', itemsInCollectionAlgorithms),
+		]);
+		await failFirstItemWrite(page);
+
+		await page.getByRole('tab', { name: 'Attachments' }).click();
+		await page.getByRole('listitem', { name: 'Full Text' }).getByRole('button', { name: 'Attachment Options' }).click();
+		await page.getByRole('menuitem', { name: 'Change Parent Item' }).click();
+		const modal = page.getByRole('dialog', { name: 'Change Parent Item' });
+		await modal.getByRole('button', { name: 'Convert to Standalone Attachment' }).click();
+
+		await expect(page.getByText('Received error from Zotero server: Test failure.')).toBeVisible();
+		await expect(modal).toBeVisible();
+		await expect(page.locator('.modal-backdrop.loading')).toHaveCount(0);
+
+		await modal.getByRole('button', { name: 'Convert to Standalone Attachment' }).click();
+		await expect(modal).toHaveCount(0);
+	});
+
+	test('Add Related modal stays open when adding fails', async ({ page, serverPort }) => {
+		const relatedItems = generateTestItems(1, { keyPrefix: 'RLAT', titlePrefix: 'Related Item', collections: ['WTTJ2J56'] });
+		server = await loadFixtureState('desktop-test-user-item-view', serverPort, page, [
+			makeCustomHandler('/api/users/1/collections/WTTJ2J56/items/top', relatedItems, { totalResults: 1 }),
+		]);
+		await failFirstItemWrite(page);
+
+		await page.getByRole('tab', { name: 'Related' }).click();
+		await page.getByRole('button', { name: 'Add Related Item' }).click();
+		const modal = page.getByRole('dialog', { name: 'Add Related Items' });
+		await modal.getByRole('row', { name: /Related Item/ }).click();
+		await modal.getByRole('button', { name: 'Add', exact: true }).click();
+
+		await expect(page.getByText('Received error from Zotero server: Test failure.')).toBeVisible();
+		await expect(modal).toBeVisible();
+		await expect(page.locator('.modal-backdrop.loading')).toHaveCount(0);
+
+		// The picked item is kept, so adding can be retried right away
+		await modal.getByRole('button', { name: 'Add', exact: true }).click();
+		await expect(modal).toHaveCount(0);
+	});
+
 	// Goldens is in Dogs, near the end of My Library, so a short dialog has to scroll to show it.
 	// Dogs is aria-disabled when adding (the item is already in it), so Playwright won't click its twisty.
 	const pickGoldens = async modal => {

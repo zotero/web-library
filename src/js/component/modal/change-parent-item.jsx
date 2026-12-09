@@ -75,8 +75,11 @@ const ChangeParentItemModal = () => {
 
 	const changeParentItem = useCallback(async (newParentItem) => {
 		setIsBusy(true);
-		await dispatch(chunkedChangeParentItem(affectedItemKeys, newParentItem, libraryKey))
-		setIsBusy(false);
+		try {
+			await dispatch(chunkedChangeParentItem(affectedItemKeys, newParentItem, libraryKey));
+		} finally {
+			setIsBusy(false);
+		}
 		dispatch(toggleModal(null, false));
 	}, [affectedItemKeys, dispatch, libraryKey]);
 

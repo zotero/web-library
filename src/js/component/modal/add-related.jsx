@@ -51,12 +51,15 @@ const AddRelatedModal = () => {
 	};
 
 	const handleSelectItems = useCallback(async () => {
-		for (const sourceItemKey of itemKeys) {
-			setIsBusy(true);
-			await dispatch(addRelatedItems(sourceItemKey, navState.itemKeys));
+		setIsBusy(true);
+		try {
+			for (const sourceItemKey of itemKeys) {
+				await dispatch(addRelatedItems(sourceItemKey, navState.itemKeys));
+			}
+		} finally {
 			setIsBusy(false);
-			dispatch(toggleModal(null, false));
 		}
+		dispatch(toggleModal(null, false));
 	}, [dispatch, itemKeys, navState.itemKeys]);
 
 
