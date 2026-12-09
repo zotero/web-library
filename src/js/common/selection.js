@@ -40,6 +40,7 @@ export const selectItemsMouse = (targetItemKey, isShiftModifer, isCtrlModifer, {
 
 export const selectItemsKeyboard = (direction, magnitude, isMultiSelect, { keys, selectedItemKeys, overrideStartIndex }) => {
 	const vector = direction * magnitude;
+	const selectedKeysSet = new Set(selectedItemKeys);
 	let index = -1;
 	if (typeof overrideStartIndex === 'number') {
 		index = overrideStartIndex;
@@ -81,7 +82,7 @@ export const selectItemsKeyboard = (direction, magnitude, isMultiSelect, { keys,
 			for (let step = 1; step <= Math.abs(nextIndex - index); step++) {
 				const nextKey = keys[index + step * direction];
 				newKeys.push(nextKey);
-				if (selectedItemKeys.includes(nextKey)) {
+				if (selectedKeysSet.has(nextKey)) {
 					alreadySelectedCounter++;
 				}
 			}
@@ -98,7 +99,7 @@ export const selectItemsKeyboard = (direction, magnitude, isMultiSelect, { keys,
 
 				while (index + reverseCounter * invertedDirection !== boundry) {
 					const nextKey = keys[index + reverseCounter * invertedDirection];
-					if (selectedItemKeys.includes(nextKey)) {
+					if (selectedKeysSet.has(nextKey)) {
 						consecutiveSelectedItemKeys.push(nextKey);
 						reverseCounter++;
 					} else {
