@@ -1,4 +1,3 @@
-import deepEqual from 'fast-deep-equal';
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Button, FocusTrap, Icon } from 'web-common/components';
@@ -67,12 +66,8 @@ const AddItemsToCollectionsModal = () => {
 	}, [resetNavState, isOpen]);
 
 	const pickerPick = useCallback(newPicked => {
-		if(deepEqual(picked, newPicked)) {
-			setPicked([]);
-		} else {
-			setPicked([newPicked]);
-		}
-	}, [picked]);
+		setPicked([newPicked]);
+	}, []);
 
 	const handleAddItems = useCallback(async () => {
 		if(picked.length === 0) {

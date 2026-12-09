@@ -1455,3 +1455,46 @@ test.describe('Desktop Modal Close Button', () => {
 		});
 	}
 });
+
+test.describe('Desktop Collection Picker', () => {
+	let server;
+
+	test.afterEach(async () => {
+		await closeServer(server);
+	});
+
+	test('Only the picked collection is selected in Add To Collection modal', async ({ page, serverPort }) => {
+		server = await loadFixtureState('desktop-test-user-item-view', serverPort, page);
+		await page.getByRole('button', { name: 'Add To Collection' }).click();
+		const modal = page.getByRole('dialog', { name: 'Select Collection' });
+		await expect(modal).toBeVisible();
+		const selected = modal.getByRole('treeitem', { selected: true });
+		const highlighted = modal.locator('li.selected, li.picked');
+		const myLibrary = modal.getByRole('treeitem', { name: 'My Library' });
+		await expect(selected).toHaveCount(0);
+
+		// the items are already in My Library, so it can't be picked and a click only opens it
+		await myLibrary.click({ position: { x: 60, y: 10 } });
+		await expect(myLibrary).toHaveAttribute('aria-expanded', 'true');
+		await expect(selected).toHaveCount(0);
+		await expect(highlighted).toHaveCount(0);
+
+		await modal.getByRole('treeitem', { name: 'Music' }).click();
+		await expect(selected).toHaveAccessibleName('Music');
+		await expect(highlighted).toHaveCount(1);
+
+		await myLibrary.click({ position: { x: 60, y: 10 } });
+		await expect(myLibrary).toHaveAttribute('aria-expanded', 'true');
+		await expect(selected).toHaveAccessibleName('Music');
+		await expect(highlighted).toHaveCount(1);
+
+		await modal.getByRole('treeitem', { name: 'AI' }).click();
+		await expect(selected).toHaveAccessibleName('AI');
+		await expect(highlighted).toHaveCount(1);
+
+		// picking the picked collection again keeps it picked
+		await modal.getByRole('treeitem', { name: 'AI' }).click();
+		await expect(selected).toHaveAccessibleName('AI');
+		await expect(modal.getByRole('button', { name: 'Add' })).toBeEnabled();
+	});
+});

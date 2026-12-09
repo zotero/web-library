@@ -705,7 +705,7 @@ const CollectionNode = memo(props => {
 				'collection': true,
 			})}
 			aria-labelledby={ id.current }
-			aria-selected={ isSelected }
+			aria-selected={ pickerPicksCollection ? isPicked : isSelected }
 			aria-level={ level }
 			aria-owns={ hasRenderedSubtree ? subtreeGroupId.current : undefined }
 			data-collection-key={ collection.key }

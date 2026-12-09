@@ -41,8 +41,13 @@ const LibraryNode = props => {
 	const handleSelect = useCallback(() => {
 		const path = { library: libraryKey, view: 'library' };
 
-		if (pickerPicksCollection && !isPickerSkip && !isTouchOrSmall) {
-			pickerPick({ libraryKey });
+		if (pickerPicksCollection && !isTouchOrSmall) {
+			// on desktop, picking is selecting, so a library that can't be picked only opens
+			if (!isPickerSkip) {
+				pickerPick({ libraryKey });
+			} else if (shouldUseSubtree) {
+				toggleOpen(libraryKey, true);
+			}
 		} else if (pickerMode && !shouldSkipDueToFileUploadRequirements) {
 			pickerNavigate(path);
 		} else if(!pickerMode) {
@@ -50,7 +55,7 @@ const LibraryNode = props => {
 		}
 
 		onNodeSelected(path);
-	}, [libraryKey, pickerPicksCollection, isPickerSkip, isTouchOrSmall, pickerMode, shouldSkipDueToFileUploadRequirements, onNodeSelected, pickerPick, pickerNavigate, dispatch]);
+	}, [libraryKey, pickerPicksCollection, isPickerSkip, isTouchOrSmall, pickerMode, shouldSkipDueToFileUploadRequirements, shouldUseSubtree, onNodeSelected, pickerPick, pickerNavigate, toggleOpen, dispatch]);
 
 	const handlePickerPick = useCallback(() => {
 		pickerPick({ libraryKey });
@@ -102,7 +107,7 @@ const LibraryNode = props => {
 				'busy': shouldShowSpinner
 			}) }
 			aria-labelledby={ id.current }
-			aria-selected={ isSelected }
+			aria-selected={ pickerPicksCollection ? isPicked : isSelected }
 			aria-level={ 1 }
 			aria-owns={ shouldUseSubtree && isOpen ? subtreeGroupId.current : undefined }
 			tabIndex={ shouldBeTabbable ? "-2" : null }

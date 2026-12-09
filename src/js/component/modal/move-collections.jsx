@@ -3,7 +3,6 @@ import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } fro
 import { pick } from 'web-common/utils';
 import { useDispatch, useSelector } from 'react-redux';
 
-import deepEqual from 'fast-deep-equal';
 import Libraries from '../libraries';
 import Modal from '../ui/modal';
 import TouchHeader from '../touch-header.jsx';
@@ -40,12 +39,8 @@ const MoveCollectionsModal = () => {
 	}, [resetNavState, isOpen]);
 
 	const handlePick = useCallback(newPicked => {
-		if(deepEqual(picked, newPicked)) {
-			setPicked([]);
-		} else {
-			setPicked([newPicked]);
-		}
-	}, [picked]);
+		setPicked([newPicked]);
+	}, []);
 
 	const handleMove = useCallback(async () => {
 		if(picked.length > 0 && 'libraryKey' in picked[0]) {
