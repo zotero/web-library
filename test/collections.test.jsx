@@ -13,6 +13,8 @@ import { JSONtoState, getPatchedState } from './utils/state';
 import { setupMSWLifecycle } from './utils/msw-lifecycle';
 import { MainZotero } from '../src/js/component/main';
 import { applyAdditionalJestTweaks, waitForPosition } from './utils/common';
+import { setupStore } from '../src/js/store';
+import { fetchAllCollections } from '../src/js/actions/collections';
 import stateRaw from './fixtures/state/desktop-test-user-item-view.json';
 import stateSearchRaw from './fixtures/state/desktop-test-user-search-phrase-selected.json';
 import testuserAddCollection from './fixtures/response/test-user-add-collection.json';
@@ -35,6 +37,25 @@ const makeAddCollectionResponse = (key, name) => ({
 	unchanged: {},
 	failed: {}
 });
+
+// Serves the page of `count` generated collections requested by `start` and `limit`
+const makeCollectionsPage = (request, libraryType, libraryID, count) => {
+	const url = new URL(request.url);
+	const start = parseInt(url.searchParams.get('start'), 10);
+	const limit = parseInt(url.searchParams.get('limit'), 10);
+	const collections = Array.from({ length: count }, (_, index) => {
+		const key = String(index).padStart(8, 'C');
+		return {
+			key,
+			version: 1,
+			library: { type: libraryType, id: libraryID, name: `Library ${libraryID}`, links: {} },
+			links: {},
+			meta: { numCollections: 0, numItems: 0 },
+			data: { key, version: 1, name: `Collection ${index}`, parentCollection: false, relations: {} }
+		};
+	}).slice(start, start + limit);
+	return HttpResponse.json(collections, { headers: { 'Total-Results': String(count), 'Last-Modified-Version': '1' } });
+};
 
 const makeEmptyTopItemsHandlers = baseUrl => [
 	http.get(`${baseUrl}/items/top`, () => {
@@ -568,6 +589,32 @@ describe('Test User: Collections', () => {
 		expect(screen.getByRole('treeitem', { name: 'Dogs', expanded: false })).toBeInTheDocument();
 		expect(screen.getByRole('treeitem', { name: 'Dogs' }).parentNode).toHaveClass('highlighted');
 		await user.keyboard(`{Alt>}`);
+	});
+
+	test('Finishes fetching all collections in one library while another library\'s collections are still loading', async () => {
+		const store = setupStore(state);
+		let releaseOtherLibrary;
+		const otherLibraryHeld = new Promise(resolve => releaseOtherLibrary = resolve);
+		server.use(
+			http.get('https://api.zotero.org/groups/5119976/collections', async ({ request }) => {
+				await otherLibraryHeld;
+				return makeCollectionsPage(request, 'group', 5119976, 120);
+			}),
+			http.get('https://api.zotero.org/groups/7/collections', ({ request }) => {
+				return makeCollectionsPage(request, 'group', 7, 150);
+			}),
+		);
+
+		const fetchingOtherLibrary = store.dispatch(fetchAllCollections('g5119976'));
+		const fetchingLibrary = store.dispatch(fetchAllCollections('g7'));
+		try {
+			await waitFor(() => expect(store.getState().libraries.g7.collections.isFetchingAll).toBe(false));
+			expect(store.getState().libraries.g7.collections.keys).toHaveLength(150);
+		} finally {
+			releaseOtherLibrary();
+			await Promise.all([fetchingOtherLibrary, fetchingLibrary]);
+		}
+		expect(store.getState().libraries.g5119976.collections.keys).toHaveLength(120);
 	});
 
 });

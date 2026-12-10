@@ -31,81 +31,28 @@ import { cede, get } from '../utils';
 import { chunkedAction, PartialWriteError } from '../common/actions';
 import { makeChildMap, getDescendants } from '../common/collection';
 
-const rescheduleBadRequests = (badRequestsArray, allRequestsArray, dispatch, libraryKey, args) => {
-	let hasScheduledNewRequest = false;
-	if(badRequestsArray && badRequestsArray.length) {
-		badRequestsArray.forEach(requestId => {
-			if(!(requestId in allRequestsArray) || allRequestsArray[requestId].rescheduled) {
-				return;
-			}
-			const { start, limit } = allRequestsArray[requestId];
-			const nextId = requestTracker.id++;
-			allRequestsArray[nextId] = {
-				start, limit,
-				promise: dispatch(fetchCollections(libraryKey, { start, limit, ...args }, nextId))
-			};
-			allRequestsArray[requestId].rescheduled = true;
-			hasScheduledNewRequest = true;
-		});
-	}
-	return hasScheduledNewRequest;
-}
-
-const doResilientParallelisedCollectionsFetching = async (dispatch, getState, libraryKey, args) => {
-	var totalResults;
+// Waits only for this library's own requests, so fetching another library's collections doesn't
+// hold it up. A failed request resolves with `undefined` (see requestWithBackoff) and is requested
+// again, following the request schedule, until it succeeds.
+const doResilientParallelisedCollectionsFetching = async (dispatch, libraryKey, args) => {
 	const limit = 100; // collections fetched per page
+	const fetchPage = start => dispatch(fetchCollections(libraryKey, { start, limit, ...args }));
 
-	// get the first page
-	while(true) {
-		await dispatch(fetchCollections(libraryKey, { start: 0, limit, ...args }));
-		const updatedState = getState();
-		const errorCount = get(updatedState, ['traffic', 'COLLECTIONS_IN_LIBRARY', 'errorCount'], 0);
-		if('since' in args) {
-			totalResults = get(updatedState, ['libraries', libraryKey, 'collections', 'remoteChangesTracker', args.since], null);
-		} else {
-			totalResults = get(updatedState, ['libraries', libraryKey, 'collections', 'totalResults'], null);
-		}
-
-		if(errorCount === 0) {
-			break;
-		} else {
-			await cede(1000);
-		}
-	}
-
-	// got first page, prepare requests for all subsequent pages
-	const remainingCount = Math.max(totalResults - limit, 0);
-	const remainingRequestsNumber = Math.ceil(remainingCount / limit);
-
-	var requests = {};
-
-	for(let i = 0; i < remainingRequestsNumber; i++) {
-		const start = limit + (i * limit);
-		const nextId = requestTracker.id++;
-		requests[nextId] = {
-			start, limit,
-			promise: dispatch(fetchCollections(libraryKey, { start, limit, ...args }, nextId))
-		};
-	}
-
-	// subsequent pages are requested in parallel. Any request that errored is re-requested
-	// this will respect the request schedule (see request.js), but it will never give up.
-	while(remainingRequestsNumber > 0) {
-		const promises = Object.values(requests).map(r => r.promise);
-		await Promise.allSettled(promises);
-		const errored = get(getState(), ['traffic', 'COLLECTIONS_IN_LIBRARY', 'errored'], null);
-
-		const hasScheduledNewRequest = rescheduleBadRequests(errored, requests, dispatch, libraryKey, args);
-
-		const ongoing = get(getState(), ['traffic', 'COLLECTIONS_IN_LIBRARY', 'ongoing'], null);
-
-		if(!hasScheduledNewRequest && ongoing.length === 0) {
-			break;
-		}
-
-		// Promises might have settled but requests can still be ongoing so this is effectively
-		// polling now. Only happens if at least one request failed.
+	let firstPage = await fetchPage(0);
+	while(!firstPage) {
 		await cede(1000);
+		firstPage = await fetchPage(0);
+	}
+
+	// subsequent pages are requested in parallel
+	let starts = [];
+	for(let start = limit; start < firstPage.totalResults; start += limit) {
+		starts.push(start);
+	}
+
+	while(starts.length > 0) {
+		const outcomes = await Promise.all(starts.map(fetchPage));
+		starts = starts.filter((_, index) => !outcomes[index]);
 	}
 }
 
@@ -168,7 +115,7 @@ const fetchAllCollections = (libraryKey, { sort = 'dateModified', direction = "d
 			libraryKey
 		});
 
-		await doResilientParallelisedCollectionsFetching(dispatch, getState, libraryKey, { sort, direction });
+		await doResilientParallelisedCollectionsFetching(dispatch, libraryKey, { sort, direction });
 
 		dispatch({
 			type: COMPLETE_FETCH_ALL_COLLECTIONS,
@@ -178,14 +125,14 @@ const fetchAllCollections = (libraryKey, { sort = 'dateModified', direction = "d
 }
 
 const fetchAllCollectionsSince = (version, libraryKey) => {
-	return async (dispatch, getState) => {
+	return async dispatch => {
 
 		dispatch({
 			type: BEGIN_FETCH_COLLECTIONS_SINCE,
 			libraryKey, since: version
 		});
 
-		await doResilientParallelisedCollectionsFetching(dispatch, getState, libraryKey, { since: version });
+		await doResilientParallelisedCollectionsFetching(dispatch, libraryKey, { since: version });
 
 		dispatch({
 			type: COMPLETE_FETCH_COLLECTIONS_SINCE,
