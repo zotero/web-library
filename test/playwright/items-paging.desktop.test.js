@@ -22,8 +22,31 @@ async function scrollItemsTableTo(page, scrollTop) {
 	}, scrollTop);
 }
 
-async function openCollectionWithManyItems(page, serverPort) {
-	const items = generateTestItems(1000, { keyPrefix: 'PAGE', titlePrefix: 'Paging Item', collections: [COLLECTION_KEY] });
+// Scrolls the items table to `toRow` over `frames` animation frames, like dragging the scrollbar or
+// scrolling with a trackpad, and returns the text of the rows rendered once scrolling ends.
+async function scrollItemsTableOverFrames(page, { toRow, frames }) {
+	return page.evaluate(({ targetScrollTop, frames }) => new Promise(resolve => {
+		const tableBody = document.querySelector('.items-table-body');
+		const startScrollTop = tableBody.scrollTop;
+		let frame = 0;
+		const nextFrame = () => {
+			frame++;
+			tableBody.scrollTop = startScrollTop + (targetScrollTop - startScrollTop) * frame / frames;
+			if(frame < frames) {
+				requestAnimationFrame(nextFrame);
+				return;
+			}
+			// let the last position render
+			requestAnimationFrame(() => requestAnimationFrame(() => {
+				resolve([...tableBody.querySelectorAll('[role="row"]')].map(row => row.textContent));
+			}));
+		};
+		requestAnimationFrame(nextFrame);
+	}), { targetScrollTop: toRow * ROW_HEIGHT, frames });
+}
+
+async function openCollectionWithManyItems(page, serverPort, count = 1000) {
+	const items = generateTestItems(count, { keyPrefix: 'PAGE', titlePrefix: 'Paging Item', collections: [COLLECTION_KEY] });
 	const server = await loadFixtureState('desktop-test-user-library-view', serverPort, page, [
 		makePaginatedHandler(COLLECTION_ITEMS_PATH, items),
 		makeCustomHandler('/api/', [], { totalResults: 0 }),
@@ -79,5 +102,31 @@ test.describe('Items table paging', () => {
 		expect(first.limit + second.limit).toBeGreaterThan(100);
 		expect(Math.abs(first.limit - second.limit)).toBeLessThanOrEqual(1);
 		expect(second.start).toBe(first.start + first.limit);
+	});
+-
+	test('Dragging the scrollbar quickly only loads where scrolling stops', async ({ page, serverPort }) => {
+		let requests;
+		({ server, requests } = await openCollectionWithManyItems(page, serverPort, 10000));
+		// The fixture records 23 items in the collection; the next page is requested once the
+		// server has reported 10000, i.e. once the table can scroll that far.
+		await expect.poll(() => requests.some(({ start }) => start === 23)).toBe(true);
+		const requestsBeforeDrag = requests.length;
+
+		await scrollItemsTableOverFrames(page, { toRow: 5000, frames: 60 });
+		await expect(page.getByRole('row', { name: 'Paging Item 5005' })).toBeVisible();
+
+		// Requesting the rows in view on every frame would take 60 requests
+		expect(requests.length - requestsBeforeDrag).toBeLessThanOrEqual(5);
+	});
+
+	test('Scrolling slowly loads rows ahead while still scrolling', async ({ page, serverPort }) => {
+		let requests;
+		({ server, requests } = await openCollectionWithManyItems(page, serverPort));
+		await expect.poll(() => requests.some(({ start }) => start === 23)).toBe(true);
+
+		// About 50 rows per second at 60 frames per second
+		const rowTexts = await scrollItemsTableOverFrames(page, { toRow: 150, frames: 180 });
+
+		expect(rowTexts.some(text => text.includes('Paging Item 150'))).toBe(true);
 	});
 });

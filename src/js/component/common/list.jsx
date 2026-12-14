@@ -8,6 +8,7 @@ import ReactWindowList from './react-window-list';
 import ListRow from './list-row';
 import { alwaysTrue } from '../../utils';
 import { minItemsPageSize, SCROLL_BUFFER, LIST_ROW_HEIGHT } from '../../constants/constants';
+import { useScrollSpeedGate } from '../../hooks';
 
 
 const List = props => {
@@ -42,12 +43,13 @@ const List = props => {
 		...extraItemData
 	};
 
-	const onRowsRendered = useInfiniteLoader({
+	const loadRowsInView = useInfiniteLoader({
 		isRowLoaded: isItemLoaded,
 		rowCount: itemCount,
 		loadMoreRows: onLoadMore,
 		minimumBatchSize: minItemsPageSize,
 	});
+	const onRowsRendered = useScrollSpeedGate(loadRowsInView);
 
 	return (
 		<div className={cx("items-list-wrap", containerClassName)}>

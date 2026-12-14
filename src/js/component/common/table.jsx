@@ -12,6 +12,7 @@ import HeaderRow from './table-header-row';
 import TableBody from './table-body';
 import TableRow from './table-row';
 import { minItemsPageSize, ROW_HEIGHT, SCROLL_BUFFER } from '../../constants/constants';
+import { useScrollSpeedGate } from '../../hooks';
 
 
 const getColumnCssVars = (columns, width, scrollbarWidth) =>
@@ -79,12 +80,13 @@ const Table = props => {
 	const [isReordering, setIsReordering] = useState(false);
 	const [reorderTarget, setReorderTarget] = useState(null);
 
-	const onRowsRendered = useInfiniteLoader({
+	const loadRowsInView = useInfiniteLoader({
 		isRowLoaded: isItemLoaded,
 		loadMoreRows: onLoadMore,
 		minimumBatchSize: minItemsPageSize,
 		rowCount: itemCount,
 	});
+	const onRowsRendered = useScrollSpeedGate(loadRowsInView);
 
 	const handleListRef = useCallback(r => {
 		if (listRef) {
