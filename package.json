@@ -77,7 +77,7 @@
   ],
   "license": "AGPL-3.0",
   "dependencies": {
-    "@babel/runtime": "8.1.5",
+    "@babel/runtime": "8.1.7",
     "@babel/runtime-corejs3": "8.1.5",
     "@floating-ui/react-dom": "2.1.9",
     "@reduxjs/toolkit": "2.16.0",
@@ -105,7 +105,7 @@
     "redux-async-queue": "1.0.0",
     "redux-thunk": "3.1.0",
     "use-debounce": "10.1.1",
-    "zotero-api-client": "0.53.0"
+    "zotero-api-client": "0.54.0"
   },
   "devDependencies": {
     "@babel/core": "8.1.5",
