@@ -2,8 +2,9 @@ import { BEGIN_STATUS, END_STATUS, ERROR_FETCH_SELECTED_ITEMS, SORT_ITEMS, REQUE
 import api from 'zotero-api-client';
 import { escapeBooleanSearches, extractItems, getApiForItems } from '../common/actions';
 import { getItemKeysPath } from '../common/state';
-import { get, getAbortController, getUniqueId, mapRelationsToItemKeys } from '../utils';
+import { get, getAbortController, getUniqueId, mapRelationsToItemKeys, splitIntoPages } from '../utils';
 import { FETCH_SELECTED_ITEMS } from '../constants/status';
+import { maxItemsPageSize } from '../constants/constants';
 import columnProperties from '../constants/column-properties';
 import { connectionIssues, requestTracker, requestWithBackoff, toggleModal } from '.';
 
@@ -295,15 +296,17 @@ const getAttachmentUrl = (itemKey, forceFresh = false, libraryKey = null) => {
 }
 
 const PAGE_SIZE = 100;
+// Ranges larger than `maxItemsPageSize`, the API's maximum `limit`, are fetched as several
+// requests in parallel.
 const fetchSource = ({ startIndex, stopIndex, ...rest }) => {
 	let start = startIndex;
 	let limit = (stopIndex - startIndex) + 1;
-	// when filling in holes, fetch PAGE_SIZE around it. Fixes rare
+	// when filling in holes, fetch a full page around it. Fixes rare
 	// cases where our sorting doesn't match api sorting and we miss
 	// the item that was just created.
 	if(limit === 1) {
-		start = Math.max(0, start - PAGE_SIZE / 2);
-		limit = PAGE_SIZE;
+		start = Math.max(0, start - maxItemsPageSize / 2);
+		limit = maxItemsPageSize;
 	}
 
 	return async (dispatch) => {
@@ -311,24 +314,28 @@ const fetchSource = ({ startIndex, stopIndex, ...rest }) => {
 			tags: tag = [], sortBy, sortDirection } = rest;
 		const direction = sortDirection.toLowerCase();
 		const sort = (sortBy in columnProperties && columnProperties[sortBy].sortKey) || 'title';
-		const sortAndDirection = { start, limit, sort, direction };
 
-		switch(itemsSource) {
-			case 'secondary':
-				return await dispatch(fetchItemsSecondary({ collectionKey, isMyPublications,
-					isTrash, q, tag, qmode }, sortAndDirection, { current: { libraryKey } }));
-			case 'query':
-				return await dispatch(fetchItemsQuery({ collectionKey, isMyPublications,
-					isTrash, q, tag, qmode }, sortAndDirection, { current: { libraryKey }}));
-			case 'top':
-				return await dispatch(fetchTopItems(sortAndDirection, { current: { libraryKey } }));
-			case 'trash':
-				return await dispatch(fetchTrashItems(sortAndDirection, { current: { libraryKey } }));
-			case 'publications':
-				return await dispatch(fetchPublicationsItems(sortAndDirection, { current: { libraryKey } }));
-			case 'collection':
-				return await dispatch(fetchItemsInCollection(collectionKey, sortAndDirection, { current: { libraryKey } }));
-		}
+		const fetchPage = ({ start, limit }) => {
+			const sortAndDirection = { start, limit, sort, direction };
+			switch(itemsSource) {
+				case 'secondary':
+					return dispatch(fetchItemsSecondary({ collectionKey, isMyPublications,
+						isTrash, q, tag, qmode }, sortAndDirection, { current: { libraryKey } }));
+				case 'query':
+					return dispatch(fetchItemsQuery({ collectionKey, isMyPublications,
+						isTrash, q, tag, qmode }, sortAndDirection, { current: { libraryKey }}));
+				case 'top':
+					return dispatch(fetchTopItems(sortAndDirection, { current: { libraryKey } }));
+				case 'trash':
+					return dispatch(fetchTrashItems(sortAndDirection, { current: { libraryKey } }));
+				case 'publications':
+					return dispatch(fetchPublicationsItems(sortAndDirection, { current: { libraryKey } }));
+				case 'collection':
+					return dispatch(fetchItemsInCollection(collectionKey, sortAndDirection, { current: { libraryKey } }));
+			}
+		};
+
+		return await Promise.all(splitIntoPages(start, limit, maxItemsPageSize).map(fetchPage));
 	}
 }
 

@@ -620,6 +620,20 @@ const makeRequestsUpTo = (start, max, pageSize = 100) => {
 	return pages;
 };
 
+// Splits `count` rows from `start` into the fewest pages of at most `maxPageSize` rows, with page
+// sizes differing by at most one so that the last page is not left with only a few rows.
+const splitIntoPages = (start, count, maxPageSize) => {
+	const pageCount = Math.max(1, Math.ceil(count / maxPageSize));
+	const pages = [];
+	let pageStart = start;
+	for (let i = 0; i < pageCount; i++) {
+		const limit = Math.floor(count / pageCount) + (i < count % pageCount ? 1 : 0);
+		pages.push({ start: pageStart, limit });
+		pageStart += limit;
+	}
+	return pages;
+};
+
 // Like `Promise.all(items.map(fn))`, but starts items in order with at most `concurrency` running
 // at once. Items not started because `shouldContinue` returned false have no result.
 const mapWithConcurrency = async (items, concurrency, fn, shouldContinue = () => true) => {
@@ -722,6 +736,7 @@ export {
 	sortByKey,
 	sortItemsByKey,
 	splice,
+	splitIntoPages,
 	stopPropagation,
 	transform,
 	vec2dist

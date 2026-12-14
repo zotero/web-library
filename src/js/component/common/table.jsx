@@ -11,7 +11,7 @@ import { useThrottledCallback } from 'use-debounce';
 import HeaderRow from './table-header-row';
 import TableBody from './table-body';
 import TableRow from './table-row';
-import { ROW_HEIGHT, SCROLL_BUFFER } from '../../constants/constants';
+import { minItemsPageSize, ROW_HEIGHT, SCROLL_BUFFER } from '../../constants/constants';
 
 
 const getColumnCssVars = (columns, width, scrollbarWidth) =>
@@ -82,6 +82,7 @@ const Table = props => {
 	const onRowsRendered = useInfiniteLoader({
 		isRowLoaded: isItemLoaded,
 		loadMoreRows: onLoadMore,
+		minimumBatchSize: minItemsPageSize,
 		rowCount: itemCount,
 	});
 

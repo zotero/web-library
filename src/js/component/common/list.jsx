@@ -7,7 +7,7 @@ import { noop } from 'web-common/utils';
 import ReactWindowList from './react-window-list';
 import ListRow from './list-row';
 import { alwaysTrue } from '../../utils';
-import { SCROLL_BUFFER, LIST_ROW_HEIGHT } from '../../constants/constants';
+import { minItemsPageSize, SCROLL_BUFFER, LIST_ROW_HEIGHT } from '../../constants/constants';
 
 
 const List = props => {
@@ -45,7 +45,8 @@ const List = props => {
 	const onRowsRendered = useInfiniteLoader({
 		isRowLoaded: isItemLoaded,
 		rowCount: itemCount,
-		loadMoreRows: onLoadMore
+		loadMoreRows: onLoadMore,
+		minimumBatchSize: minItemsPageSize,
 	});
 
 	return (
