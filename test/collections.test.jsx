@@ -3,7 +3,7 @@
 */
 
 import '@testing-library/jest-dom';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { act, findByRole, getByRole, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event'
@@ -15,6 +15,7 @@ import { MainZotero } from '../src/js/component/main';
 import { applyAdditionalJestTweaks, waitForPosition } from './utils/common';
 import { setupStore } from '../src/js/store';
 import { fetchAllCollections } from '../src/js/actions/collections';
+import { maxConcurrentCollectionPages } from '../src/js/constants/constants';
 import stateRaw from './fixtures/state/desktop-test-user-item-view.json';
 import stateSearchRaw from './fixtures/state/desktop-test-user-search-phrase-selected.json';
 import testuserAddCollection from './fixtures/response/test-user-add-collection.json';
@@ -615,6 +616,48 @@ describe('Test User: Collections', () => {
 			await Promise.all([fetchingOtherLibrary, fetchingLibrary]);
 		}
 		expect(store.getState().libraries.g5119976.collections.keys).toHaveLength(120);
+	});
+
+	test('Fetches the remaining collection pages with limited concurrency', async () => {
+		const store = setupStore(state);
+		const starts = [];
+		let inFlight = 0;
+		let maxInFlight = 0;
+		server.use(
+			http.get('https://api.zotero.org/groups/7/collections', async ({ request }) => {
+				starts.push(parseInt(new URL(request.url).searchParams.get('start'), 10));
+				inFlight++;
+				maxInFlight = Math.max(maxInFlight, inFlight);
+				await delay(20);
+				inFlight--;
+				return makeCollectionsPage(request, 'group', 7, 2345);
+			}),
+		);
+
+		await store.dispatch(fetchAllCollections('g7'));
+
+		expect(store.getState().libraries.g7.collections.keys).toHaveLength(2345);
+		expect(maxInFlight).toBe(maxConcurrentCollectionPages);
+		expect(starts.toSorted((a, b) => a - b)).toEqual(Array.from({ length: 24 }, (_, i) => i * 100));
+	});
+
+	test('Retries a failed collection page until all collections are fetched', async () => {
+		const store = setupStore(state);
+		let hasFailed = false;
+		server.use(
+			http.get('https://api.zotero.org/groups/7/collections', ({ request }) => {
+				if(new URL(request.url).searchParams.get('start') === '300' && !hasFailed) {
+					hasFailed = true;
+					return new HttpResponse(null, { status: 400 });
+				}
+				return makeCollectionsPage(request, 'group', 7, 1234);
+			}),
+		);
+
+		await store.dispatch(fetchAllCollections('g7'));
+
+		expect(hasFailed).toBe(true);
+		expect(store.getState().libraries.g7.collections.keys).toHaveLength(1234);
 	});
 
 });

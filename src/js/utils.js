@@ -620,6 +620,21 @@ const makeRequestsUpTo = (start, max, pageSize = 100) => {
 	return pages;
 };
 
+// Like `Promise.all(items.map(fn))`, but starts items in order with at most `concurrency` running
+// at once. Items not started because `shouldContinue` returned false have no result.
+const mapWithConcurrency = async (items, concurrency, fn, shouldContinue = () => true) => {
+	const results = new Array(items.length);
+	let nextIndex = 0;
+	const runNext = async () => {
+		while (nextIndex < items.length && shouldContinue()) {
+			const index = nextIndex++;
+			results[index] = await fn(items[index]);
+		}
+	};
+	await Promise.all(Array.from({ length: concurrency }, runNext));
+	return results;
+};
+
 function binarySearch(array, item, compareFn, sortDirection) {
 	let low = 0;
 	let high = array.length;
@@ -693,6 +708,7 @@ export {
 	makeRequestsUpTo,
 	mapItemKeysToRelations,
 	mapRelationsToItemKeys,
+	mapWithConcurrency,
 	mergeItemKeysRelations,
 	maxByKey,
 	openDelayedURL,

@@ -8,7 +8,7 @@ import {useFocusManager, usePrevious} from 'web-common/hooks';
 import {isTriggerEvent, noop, omit, pick} from 'web-common/utils';
 import {useInfiniteLoader} from "react-window-infinite-loader";
 
-import {checkColoredTags, fetchTags, navigate, removeColorAndDeleteTag, removeTagColor} from '../../actions';
+import {checkColoredTags, fetchRemainingTags, fetchTags, navigate, removeColorAndDeleteTag, removeTagColor} from '../../actions';
 import {maxColoredTags} from '../../constants/constants';
 import {useTags} from '../../hooks';
 import {makeRequestsUpTo} from '../../utils';
@@ -365,7 +365,7 @@ const TagList = forwardRef(({toggleTag = noop, isManager = false, ...rest}, ref)
 		// if we're filtering, we need to prefetch all matching tags under spinner
 		// this is because filtering happens locally and we don't know the number of total results
 		if (hasMoreItems && (isFilteringOrHideAutomatic && !wasFilteringOrHideAutomatic)) {
-			Promise.all(makeRequestsUpTo(pointer, totalResults, PAGESIZE).map(r => dispatch(fetchTags(r.start, r.stop))));
+			dispatch(fetchRemainingTags(pointer, totalResults, PAGESIZE));
 		}
 	}, [dispatch, hasMoreItems, isFilteringOrHideAutomatic, pointer, totalResults, wasFilteringOrHideAutomatic]);
 

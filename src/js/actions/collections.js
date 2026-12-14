@@ -27,7 +27,8 @@ import {
 } from '../constants/actions';
 
 import { requestTracker, requestWithBackoff } from '.';
-import { cede, get } from '../utils';
+import { maxConcurrentCollectionPages } from '../constants/constants';
+import { cede, get, mapWithConcurrency } from '../utils';
 import { chunkedAction, PartialWriteError } from '../common/actions';
 import { makeChildMap, getDescendants } from '../common/collection';
 
@@ -44,14 +45,13 @@ const doResilientParallelisedCollectionsFetching = async (dispatch, libraryKey, 
 		firstPage = await fetchPage(0);
 	}
 
-	// subsequent pages are requested in parallel
 	let starts = [];
 	for(let start = limit; start < firstPage.totalResults; start += limit) {
 		starts.push(start);
 	}
 
 	while(starts.length > 0) {
-		const outcomes = await Promise.all(starts.map(fetchPage));
+		const outcomes = await mapWithConcurrency(starts, maxConcurrentCollectionPages, fetchPage);
 		starts = starts.filter((_, index) => !outcomes[index]);
 	}
 }

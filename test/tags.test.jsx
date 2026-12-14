@@ -3,9 +3,9 @@
 */
 
 import '@testing-library/jest-dom';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { findAllByRole, findByRole, getByRole, screen, queryAllByRole, queryByRole, waitFor } from '@testing-library/react';
+import { act, findAllByRole, findByRole, getByRole, screen, queryAllByRole, queryByRole, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event'
 
 import { renderWithProviders } from './utils/render';
@@ -23,9 +23,40 @@ import testUserTagsSuggestions from './fixtures/response/test-user-tags-suggesti
 import testUserTagsForItem from './fixtures/response/test-user-tags-for-item.json';
 import testUserManageTags from './fixtures/response/test-user-manage-tags.json';
 import testUserCollectionItemsTags from './fixtures/response/test-user-collection-items-tags.json';
-import { maxColoredTags } from '../src/js/constants/constants';
+import { maxColoredTags, maxConcurrentTagPages } from '../src/js/constants/constants';
 
 const state = JSONtoState(stateRaw);
+
+const makeTagNames = count => Array.from({ length: count }, (_, i) => `tag ${String(i).padStart(4, '0')}`);
+
+const makeTagsResponse = (tagNames, request) => {
+	const url = new URL(request.url);
+	if(url.searchParams.has('tag')) {
+		// colored tags check
+		return HttpResponse.json([], { headers: { 'Total-Results': '0' } });
+	}
+	const start = parseInt(url.searchParams.get('start') ?? '0', 10);
+	const limit = parseInt(url.searchParams.get('limit') ?? '25', 10);
+	const page = tagNames.slice(start, start + limit).map(tag => ({ tag, links: {}, meta: { type: 0, numItems: 1 } }));
+	return HttpResponse.json(page, { headers: { 'Total-Results': String(tagNames.length) } });
+};
+
+const makeTagPagesTracker = () => {
+	const tracker = { starts: [], inFlight: 0, maxInFlight: 0 };
+	tracker.track = async (request, holdResponse = () => delay(20)) => {
+		const url = new URL(request.url);
+		if(!url.searchParams.has('tag')) {
+			tracker.starts.push(parseInt(url.searchParams.get('start') ?? '0', 10));
+			tracker.inFlight++;
+			tracker.maxInFlight = Math.max(tracker.maxInFlight, tracker.inFlight);
+			await holdResponse(url);
+			tracker.inFlight--;
+		}
+	};
+	return tracker;
+};
+
+const allPageStarts = (count, pageSize = 100) => Array.from({ length: Math.ceil(count / pageSize) }, (_, i) => i * pageSize);
 
 describe('Tags', () => {
 	const handlers = [];
@@ -265,6 +296,100 @@ describe('Tags', () => {
 
 		await user.type(screen.getByRole('searchbox', { name: 'Filter Tags' }), 'read');
 		expect(await findAllByRole(list, 'listitem')).toHaveLength(1);
+	});
+
+	test('Filtering in the tag selector fetches the remaining pages with limited concurrency', async () => {
+		const tagNames = makeTagNames(1234);
+		const tracker = makeTagPagesTracker();
+		server.use(
+			http.get('https://api.zotero.org/users/1/collections/WTTJ2J56/items/top/tags', async ({ request }) => {
+				await tracker.track(request);
+				return makeTagsResponse(tagNames, request);
+			}),
+		);
+
+		renderWithProviders(<MainZotero />, {
+			preloadedState: getPatchedState(state, 'libraries.u1', { tagsByCollection: {} })
+		});
+		await waitForPosition();
+		const user = userEvent.setup();
+
+		await screen.findByRole('button', { name: 'tag 0000' });
+		await user.type(screen.getByRole('searchbox', { name: 'Filter Tags' }), '1233');
+
+		expect(await screen.findByRole('button', { name: 'tag 1233' })).toBeInTheDocument();
+		expect(tracker.maxInFlight).toBe(maxConcurrentTagPages);
+		expect(tracker.starts.toSorted((a, b) => a - b)).toEqual(allPageStarts(tagNames.length));
+	});
+
+	test('Filtering in tag manager fetches the remaining pages once, with limited concurrency', async () => {
+		const tagNames = makeTagNames(1234);
+		const tracker = makeTagPagesTracker();
+		server.use(
+			http.get('https://api.zotero.org/users/1/tags', async ({ request }) => {
+				await tracker.track(request);
+				return makeTagsResponse(tagNames, request);
+			}),
+		);
+
+		renderWithProviders(<MainZotero />, { preloadedState: state });
+		await waitForPosition();
+		const user = userEvent.setup();
+
+		await user.click(screen.getByRole('button', { name: 'Tag Selector Options' }));
+		await user.click(await screen.findByRole('menuitem', { name: 'Manage Tags' }));
+		const manageTagsModal = await screen.findByRole('dialog', { name: 'Manage Tags' });
+		await findByRole(manageTagsModal, 'listitem', { name: 'tag 0000' });
+
+		await user.type(getByRole(manageTagsModal, 'searchbox', { name: 'Filter Tags' }), '1233');
+
+		// the list is replaced by a spinner while the remaining pages load, so query the modal again
+		expect(await findByRole(manageTagsModal, 'listitem', { name: 'tag 1233' })).toBeInTheDocument();
+		expect(tracker.maxInFlight).toBe(maxConcurrentTagPages);
+		expect(tracker.starts.toSorted((a, b) => a - b)).toEqual(allPageStarts(tagNames.length));
+	});
+
+	test('Remaining tag pages are not fetched for a different source after navigating away', async () => {
+		const tagNames = makeTagNames(1234);
+		const otherTagNames = makeTagNames(50);
+		const tracker = makeTagPagesTracker();
+		const otherTracker = makeTagPagesTracker();
+		let releasePages;
+		const pagesReleased = new Promise(resolve => { releasePages = resolve; });
+
+		server.use(
+			http.get('https://api.zotero.org/users/1/collections/WTTJ2J56/items/top/tags', async ({ request }) => {
+				await tracker.track(request, url => url.searchParams.get('start') !== '0' && pagesReleased);
+				return makeTagsResponse(tagNames, request);
+			}),
+			http.get('https://api.zotero.org/users/1/collections/I6WUED2Y/items/top/tags', async ({ request }) => {
+				await otherTracker.track(request);
+				return makeTagsResponse(otherTagNames, request);
+			}),
+			http.get('https://api.zotero.org/users/1/collections/I6WUED2Y/items/top', () => {
+				return HttpResponse.json([], { headers: { 'Total-Results': '0' } });
+			}),
+		);
+
+		renderWithProviders(<MainZotero />, {
+			preloadedState: getPatchedState(state, 'libraries.u1', { tagsByCollection: {} })
+		});
+		await waitForPosition();
+		const user = userEvent.setup();
+
+		await screen.findByRole('button', { name: 'tag 0000' });
+		await user.type(screen.getByRole('searchbox', { name: 'Filter Tags' }), '1233');
+		await waitFor(() => expect(tracker.inFlight).toBe(maxConcurrentTagPages));
+
+		await user.click(screen.getByRole('treeitem', { name: 'AI' }));
+		await waitFor(() => expect(otherTracker.starts).toContain(0));
+
+		releasePages();
+		await waitFor(() => expect(tracker.inFlight).toBe(0));
+		await act(() => new Promise(resolve => setTimeout(resolve, 100)));
+
+		expect(tracker.starts).toEqual(allPageStarts(100 * (maxConcurrentTagPages + 1)));
+		expect(otherTracker.starts).toEqual([0]);
 	});
 
 	test('Assign color should be disabled if at max tag colors', async () => {

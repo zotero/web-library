@@ -1,9 +1,12 @@
 import api from 'zotero-api-client';
 import { REQUEST_DELETE_TAGS, RECEIVE_DELETE_TAGS,  ERROR_DELETE_TAGS, FILTER_TAGS } from '../constants/actions';
 import { MANAGE_TAGS } from '../constants/modals';
-import { maxColoredTags } from '../constants/constants';
+import { maxColoredTags, maxConcurrentTagPages } from '../constants/constants';
 import { escapeBooleanSearches } from '../common/actions';
+import { makeRequestsUpTo, mapWithConcurrency } from '../utils';
 import { deleteLibrarySettings, requestWithBackoff, updateLibrarySettings } from '.';
+
+let activeTagsPrefetch = null;
 
 const getApi = ({ config, libraryKey }, requestType, queryConfig) => {
 	switch(requestType) {
@@ -88,7 +91,7 @@ const fetchTagsBase = (type, queryConfig, queryOptions = {}) => {
 			return { tags, response, totalResults };
 		}
 		const payload = { libraryKey, ...queryConfig, queryOptions };
-		dispatch(requestWithBackoff(makeRequest, { type, payload }));
+		return dispatch(requestWithBackoff(makeRequest, { type, payload }));
 	}
 }
 
@@ -130,6 +133,12 @@ const fetchTagsForItemsByQuery = (query, queryOptions, prefix = 'TAGS') => {
 	});
 }
 
+const getTagsSourceSignature = state => {
+	const { libraryKey, itemsSource, collectionKey, tags, search, qmode, isTrash, isMyPublications } = state.current;
+	const isManagingTags = state.modal.id === MANAGE_TAGS;
+	return JSON.stringify([libraryKey, isManagingTags, itemsSource, collectionKey, tags, search, qmode, isTrash, isMyPublications]);
+}
+
 const fetchCurrentTags = (queryOptions, prefix) => {
 	return async (dispatch, getState) => {
 		const state = getState();
@@ -168,6 +177,32 @@ const fetchTags = (startIndex, stopIndex, queryOptions = { }) => {
 	const limit = (stopIndex - startIndex) + 1;
 
 	return fetchCurrentTags({ sort: 'title',...queryOptions, start, limit }, 'TAGS');
+}
+
+// Each page is fetched for the source that is current when the page starts, so stop taking new
+// pages once the source changes -- otherwise the old offsets would be applied to the new source.
+const fetchRemainingTags = (pointer, totalResults, pageSize) => {
+	return async (dispatch, getState) => {
+		const sourceSignature = getTagsSourceSignature(getState());
+		if(activeTagsPrefetch?.sourceSignature === sourceSignature) {
+			return activeTagsPrefetch.promise;
+		}
+
+		const prefetch = {
+			sourceSignature,
+			promise: mapWithConcurrency(
+				makeRequestsUpTo(pointer, totalResults, pageSize),
+				maxConcurrentTagPages,
+				({ start, stop }) => dispatch(fetchTags(start, stop)),
+				() => getTagsSourceSignature(getState()) === sourceSignature
+			),
+		};
+		activeTagsPrefetch = prefetch;
+		await prefetch.promise;
+		if(activeTagsPrefetch === prefetch) {
+			activeTagsPrefetch = null;
+		}
+	}
 }
 
 const checkColoredTags = queryOptions => {
@@ -293,6 +328,7 @@ export {
 	// fetchTagsForItem,
 	checkColoredTags,
 	deleteTags,
+	fetchRemainingTags,
 	fetchTags,
 	fetchTagsForItemsByQuery,
 	fetchTagsForPublicationsItems,

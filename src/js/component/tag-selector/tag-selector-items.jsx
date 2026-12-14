@@ -5,8 +5,8 @@ import { useDrop } from 'react-dnd';
 import { useFocusManager, usePrevious } from 'web-common/hooks';
 import { isTriggerEvent } from 'web-common/utils';
 
-import { connectionIssues, checkColoredTags, fetchTags, navigate } from '../../actions';
-import { containsEmoji, get, makeRequestsUpTo } from '../../utils';
+import { connectionIssues, checkColoredTags, fetchRemainingTags, fetchTags, navigate } from '../../actions';
+import { containsEmoji, get } from '../../utils';
 import { ITEM } from '../../constants/dnd';
 import { useSourceSignature, useTags } from '../../hooks';
 
@@ -159,7 +159,7 @@ const TagSelectorItems = () => {
 		// if we're filtering, we need to prefetch all matching tags under spinner
 		// this is because filtering happens locally and we don't know the number of total results
 		if (hasMoreItems && (isFiltering && !wasFiltering)) {
-			Promise.all(makeRequestsUpTo(pointer, totalResults, PAGE_SIZE).map(r => dispatch(fetchTags(r.start, r.stop))));
+			dispatch(fetchRemainingTags(pointer, totalResults, PAGE_SIZE));
 		}
 	}, [dispatch, hasMoreItems, isFiltering, pointer, totalResults, wasFiltering]);
 
