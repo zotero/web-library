@@ -9,6 +9,7 @@ import {isTriggerEvent, noop, omit, pick} from 'web-common/utils';
 import {useInfiniteLoader} from "react-window-infinite-loader";
 
 import {checkColoredTags, fetchRemainingTags, fetchTags, navigate, removeColorAndDeleteTag, removeTagColor} from '../../actions';
+import {getTagsSourceSignature} from '../../common/tags';
 import {maxColoredTags} from '../../constants/constants';
 import {useTags} from '../../hooks';
 import {makeRequestsUpTo} from '../../utils';
@@ -213,7 +214,7 @@ const TagList = forwardRef(({toggleTag = noop, isManager = false, ...rest}, ref)
 	const tagsSearchString = useSelector(state => state.current.tagsSearchString);
 	const tagsHideAutomatic = useSelector(state => state.current.tagsHideAutomatic);
 	const isFilteringOrHideAutomatic = (tagsSearchString !== '' || tagsHideAutomatic);
-	const wasFilteringOrHideAutomatic = usePrevious(isFilteringOrHideAutomatic);
+	const tagsSourceSignature = useSelector(getTagsSourceSignature);
 	const selectedTagsCount = selectedTags.length;
 	const prevHasChecked = usePrevious(hasChecked);
 	const {receiveFocus, receiveBlur, focusBySelector, focusNext, focusPrev} = useFocusManager(listRef);
@@ -364,10 +365,10 @@ const TagList = forwardRef(({toggleTag = noop, isManager = false, ...rest}, ref)
 	useEffect(() => {
 		// if we're filtering, we need to prefetch all matching tags under spinner
 		// this is because filtering happens locally and we don't know the number of total results
-		if (hasMoreItems && (isFilteringOrHideAutomatic && !wasFilteringOrHideAutomatic)) {
+		if (hasMoreItems && isFilteringOrHideAutomatic) {
 			dispatch(fetchRemainingTags(pointer, totalResults, PAGESIZE));
 		}
-	}, [dispatch, hasMoreItems, isFilteringOrHideAutomatic, pointer, totalResults, wasFilteringOrHideAutomatic]);
+	}, [dispatch, hasMoreItems, isFilteringOrHideAutomatic, pointer, tagsSourceSignature, totalResults]);
 
 	useEffect(() => {
 		if (!hasCheckedColoredTags && !isFetchingColoredTags) {

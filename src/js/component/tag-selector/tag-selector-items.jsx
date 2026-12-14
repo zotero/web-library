@@ -6,6 +6,7 @@ import { useFocusManager, usePrevious } from 'web-common/hooks';
 import { isTriggerEvent } from 'web-common/utils';
 
 import { connectionIssues, checkColoredTags, fetchRemainingTags, fetchTags, navigate } from '../../actions';
+import { getTagsSourceSignature } from '../../common/tags';
 import { containsEmoji, get } from '../../utils';
 import { ITEM } from '../../constants/dnd';
 import { useSourceSignature, useTags } from '../../hooks';
@@ -78,7 +79,7 @@ const TagSelectorItems = () => {
 		}
 	});
 	const isFiltering = tagsSearchString.length > 0 || tagsHideAutomatic;
-	const wasFiltering = usePrevious(isFiltering);
+	const tagsSourceSignature = useSelector(getTagsSourceSignature);
 	const prevErrorCount = usePrevious(errorCount);
 
 	const maybeLoadMore = useCallback(() => {
@@ -158,10 +159,10 @@ const TagSelectorItems = () => {
 	useEffect(() => {
 		// if we're filtering, we need to prefetch all matching tags under spinner
 		// this is because filtering happens locally and we don't know the number of total results
-		if (hasMoreItems && (isFiltering && !wasFiltering)) {
+		if (hasMoreItems && isFiltering) {
 			dispatch(fetchRemainingTags(pointer, totalResults, PAGE_SIZE));
 		}
-	}, [dispatch, hasMoreItems, isFiltering, pointer, totalResults, wasFiltering]);
+	}, [dispatch, hasMoreItems, isFiltering, pointer, tagsSourceSignature, totalResults]);
 
 	useEffect(() => {
 		if(errorCount > 3 && prevErrorCount === 3) {

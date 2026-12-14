@@ -1,3 +1,4 @@
+import { MANAGE_TAGS } from '../constants/modals';
 import { deduplicate } from '../utils';
 
 const TOGGLE_TOGGLE = 0;
@@ -27,7 +28,14 @@ const getToggledTags = (existingTags, tagsToToggle, toggleAction) => {
 	return deduplicate(newTags);
 }
 
+const getTagsSourceSignature = state => {
+	const { libraryKey, itemsSource, collectionKey, tags, search, qmode, isTrash, isMyPublications } = state.current;
+	const isManagingTags = state.modal.id === MANAGE_TAGS;
+	return JSON.stringify([libraryKey, isManagingTags, itemsSource, collectionKey, tags, search, qmode, isTrash, isMyPublications]);
+}
+
 export {
+	getTagsSourceSignature,
 	getToggledTags,
 	TOGGLE_ADD,
 	TOGGLE_REMOVE,

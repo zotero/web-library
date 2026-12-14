@@ -3,6 +3,7 @@ import { REQUEST_DELETE_TAGS, RECEIVE_DELETE_TAGS,  ERROR_DELETE_TAGS, FILTER_TA
 import { MANAGE_TAGS } from '../constants/modals';
 import { maxColoredTags, maxConcurrentTagPages } from '../constants/constants';
 import { escapeBooleanSearches } from '../common/actions';
+import { getTagsSourceSignature } from '../common/tags';
 import { makeRequestsUpTo, mapWithConcurrency } from '../utils';
 import { deleteLibrarySettings, requestWithBackoff, updateLibrarySettings } from '.';
 
@@ -133,12 +134,6 @@ const fetchTagsForItemsByQuery = (query, queryOptions, prefix = 'TAGS') => {
 	});
 }
 
-const getTagsSourceSignature = state => {
-	const { libraryKey, itemsSource, collectionKey, tags, search, qmode, isTrash, isMyPublications } = state.current;
-	const isManagingTags = state.modal.id === MANAGE_TAGS;
-	return JSON.stringify([libraryKey, isManagingTags, itemsSource, collectionKey, tags, search, qmode, isTrash, isMyPublications]);
-}
-
 const fetchCurrentTags = (queryOptions, prefix) => {
 	return async (dispatch, getState) => {
 		const state = getState();
@@ -180,23 +175,28 @@ const fetchTags = (startIndex, stopIndex, queryOptions = { }) => {
 }
 
 // Each page is fetched for the source that is current when the page starts, so stop taking new
-// pages once the source changes -- otherwise the old offsets would be applied to the new source.
+// pages for good once the source changes -- otherwise the old offsets would be applied to the new
+// source. When that source is current again, a new prefetch continues from its cached pointer.
 const fetchRemainingTags = (pointer, totalResults, pageSize) => {
 	return async (dispatch, getState) => {
 		const sourceSignature = getTagsSourceSignature(getState());
-		if(activeTagsPrefetch?.sourceSignature === sourceSignature) {
+		if(activeTagsPrefetch?.sourceSignature === sourceSignature && !activeTagsPrefetch.isStopped) {
 			return activeTagsPrefetch.promise;
 		}
 
-		const prefetch = {
-			sourceSignature,
-			promise: mapWithConcurrency(
-				makeRequestsUpTo(pointer, totalResults, pageSize),
-				maxConcurrentTagPages,
-				({ start, stop }) => dispatch(fetchTags(start, stop)),
-				() => getTagsSourceSignature(getState()) === sourceSignature
-			),
+		const prefetch = { sourceSignature, isStopped: false };
+		const isSourceCurrent = () => {
+			if(getTagsSourceSignature(getState()) !== sourceSignature) {
+				prefetch.isStopped = true;
+			}
+			return !prefetch.isStopped;
 		};
+		prefetch.promise = mapWithConcurrency(
+			makeRequestsUpTo(pointer, totalResults, pageSize),
+			maxConcurrentTagPages,
+			({ start, stop }) => dispatch(fetchTags(start, stop)),
+			isSourceCurrent
+		);
 		activeTagsPrefetch = prefetch;
 		await prefetch.promise;
 		if(activeTagsPrefetch === prefetch) {

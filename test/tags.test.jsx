@@ -388,8 +388,182 @@ describe('Tags', () => {
 		await waitFor(() => expect(tracker.inFlight).toBe(0));
 		await act(() => new Promise(resolve => setTimeout(resolve, 100)));
 
-		expect(tracker.starts).toEqual(allPageStarts(100 * (maxConcurrentTagPages + 1)));
+		expect(tracker.starts.toSorted((a, b) => a - b)).toEqual(allPageStarts(100 * (maxConcurrentTagPages + 1)));
 		expect(otherTracker.starts).toEqual([0]);
+	});
+
+	test('Remaining tag pages are fetched after returning to the source', async () => {
+		const tagNames = makeTagNames(1234);
+		const tracker = makeTagPagesTracker();
+		const otherTracker = makeTagPagesTracker();
+		let releasePages;
+		const pagesReleased = new Promise(resolve => { releasePages = resolve; });
+
+		server.use(
+			http.get('https://api.zotero.org/users/1/collections/WTTJ2J56/items/top/tags', async ({ request }) => {
+				await tracker.track(request, url => url.searchParams.get('start') !== '0' && pagesReleased);
+				return makeTagsResponse(tagNames, request);
+			}),
+			http.get('https://api.zotero.org/users/1/collections/I6WUED2Y/items/top/tags', async ({ request }) => {
+				await otherTracker.track(request);
+				return makeTagsResponse(makeTagNames(50), request);
+			}),
+			http.get('https://api.zotero.org/users/1/collections/:collectionKey/items/top', () => {
+				return HttpResponse.json([], { headers: { 'Total-Results': '0' } });
+			}),
+		);
+
+		renderWithProviders(<MainZotero />, {
+			preloadedState: getPatchedState(state, 'libraries.u1', { tagsByCollection: {} })
+		});
+		await waitForPosition();
+		const user = userEvent.setup();
+
+		await screen.findByRole('button', { name: 'tag 0000' });
+		await user.type(screen.getByRole('searchbox', { name: 'Filter Tags' }), '1233');
+		await waitFor(() => expect(tracker.inFlight).toBe(maxConcurrentTagPages));
+
+		await user.click(screen.getByRole('treeitem', { name: 'AI' }));
+		await waitFor(() => expect(otherTracker.starts).toContain(0));
+		releasePages();
+		await waitFor(() => expect(tracker.inFlight).toBe(0));
+
+		await user.click(screen.getByRole('treeitem', { name: 'Dogs' }));
+
+		expect(await screen.findByRole('button', { name: 'tag 1233' })).toBeInTheDocument();
+		expect(tracker.starts.toSorted((a, b) => a - b)).toEqual(allPageStarts(tagNames.length));
+	});
+
+	test('Returning to the source while its tag pages are loading does not fetch them again', async () => {
+		const tagNames = makeTagNames(1234);
+		const tracker = makeTagPagesTracker();
+		const otherTracker = makeTagPagesTracker();
+		let releasePages;
+		const pagesReleased = new Promise(resolve => { releasePages = resolve; });
+
+		server.use(
+			http.get('https://api.zotero.org/users/1/collections/WTTJ2J56/items/top/tags', async ({ request }) => {
+				await tracker.track(request, url => url.searchParams.get('start') !== '0' && pagesReleased);
+				return makeTagsResponse(tagNames, request);
+			}),
+			http.get('https://api.zotero.org/users/1/collections/I6WUED2Y/items/top/tags', async ({ request }) => {
+				await otherTracker.track(request);
+				return makeTagsResponse(makeTagNames(50), request);
+			}),
+			http.get('https://api.zotero.org/users/1/collections/:collectionKey/items/top', () => {
+				return HttpResponse.json([], { headers: { 'Total-Results': '0' } });
+			}),
+		);
+
+		renderWithProviders(<MainZotero />, {
+			preloadedState: getPatchedState(state, 'libraries.u1', { tagsByCollection: {} })
+		});
+		await waitForPosition();
+		const user = userEvent.setup();
+
+		await screen.findByRole('button', { name: 'tag 0000' });
+		await user.type(screen.getByRole('searchbox', { name: 'Filter Tags' }), '1233');
+		await waitFor(() => expect(tracker.inFlight).toBe(maxConcurrentTagPages));
+
+		await user.click(screen.getByRole('treeitem', { name: 'AI' }));
+		await waitFor(() => expect(otherTracker.starts).toContain(0));
+		await user.click(screen.getByRole('treeitem', { name: 'Dogs' }));
+		releasePages();
+
+		expect(await screen.findByRole('button', { name: 'tag 1233' })).toBeInTheDocument();
+		expect(tracker.maxInFlight).toBe(maxConcurrentTagPages);
+		expect(tracker.starts.toSorted((a, b) => a - b)).toEqual(allPageStarts(tagNames.length));
+	});
+
+	test('Returning to the source after its tag prefetch stopped resumes it at full concurrency', async () => {
+		const tagNames = makeTagNames(3000);
+		const tracker = makeTagPagesTracker();
+		const otherTracker = makeTagPagesTracker();
+		const lastStartBeforeLeaving = 100 * maxConcurrentTagPages;
+		let releaseEarlierPages, releaseLastPage;
+		const earlierPagesReleased = new Promise(resolve => { releaseEarlierPages = resolve; });
+		const lastPageReleased = new Promise(resolve => { releaseLastPage = resolve; });
+		const holdPage = url => {
+			const start = parseInt(url.searchParams.get('start'), 10);
+			if(start > 0 && start < lastStartBeforeLeaving) {
+				return earlierPagesReleased;
+			}
+			if(start === lastStartBeforeLeaving) {
+				return lastPageReleased;
+			}
+			return delay(20);
+		};
+
+		server.use(
+			http.get('https://api.zotero.org/users/1/collections/WTTJ2J56/items/top/tags', async ({ request }) => {
+				await tracker.track(request, holdPage);
+				return makeTagsResponse(tagNames, request);
+			}),
+			http.get('https://api.zotero.org/users/1/collections/I6WUED2Y/items/top/tags', async ({ request }) => {
+				await otherTracker.track(request);
+				return makeTagsResponse(makeTagNames(50), request);
+			}),
+			http.get('https://api.zotero.org/users/1/collections/:collectionKey/items/top', () => {
+				return HttpResponse.json([], { headers: { 'Total-Results': '0' } });
+			}),
+		);
+
+		renderWithProviders(<MainZotero />, {
+			preloadedState: getPatchedState(state, 'libraries.u1', { tagsByCollection: {} })
+		});
+		await waitForPosition();
+		const user = userEvent.setup();
+
+		await screen.findByRole('button', { name: 'tag 0000' });
+		await user.type(screen.getByRole('searchbox', { name: 'Filter Tags' }), '2999');
+		await waitFor(() => expect(tracker.inFlight).toBe(maxConcurrentTagPages));
+
+		await user.click(screen.getByRole('treeitem', { name: 'AI' }));
+		await waitFor(() => expect(otherTracker.starts).toContain(0));
+		// all but one of the pages in flight finish while away, which stops the prefetch
+		releaseEarlierPages();
+		await waitFor(() => expect(tracker.inFlight).toBe(1));
+		tracker.maxInFlight = 0;
+
+		await user.click(screen.getByRole('treeitem', { name: 'Dogs' }));
+		await waitFor(() => expect(tracker.maxInFlight).toBeGreaterThanOrEqual(maxConcurrentTagPages));
+		releaseLastPage();
+
+		expect(await screen.findByRole('button', { name: 'tag 2999' })).toBeInTheDocument();
+		expect(new Set(tracker.starts)).toEqual(new Set(allPageStarts(tagNames.length)));
+	});
+
+	test('Navigating with a tag filter on fetches every tag page of the new source', async () => {
+		const otherTagNames = makeTagNames(250).map(name => name.replace('tag', 'other'));
+		const otherTracker = makeTagPagesTracker();
+
+		server.use(
+			http.get('https://api.zotero.org/users/1/collections/WTTJ2J56/items/top/tags', ({ request }) => {
+				return makeTagsResponse(makeTagNames(50), request);
+			}),
+			http.get('https://api.zotero.org/users/1/collections/I6WUED2Y/items/top/tags', async ({ request }) => {
+				await otherTracker.track(request);
+				return makeTagsResponse(otherTagNames, request);
+			}),
+			http.get('https://api.zotero.org/users/1/collections/:collectionKey/items/top', () => {
+				return HttpResponse.json([], { headers: { 'Total-Results': '0' } });
+			}),
+		);
+
+		renderWithProviders(<MainZotero />, {
+			preloadedState: getPatchedState(state, 'libraries.u1', { tagsByCollection: {} })
+		});
+		await waitForPosition();
+		const user = userEvent.setup();
+
+		await screen.findByRole('button', { name: 'tag 0000' });
+		await user.type(screen.getByRole('searchbox', { name: 'Filter Tags' }), '49');
+		expect(await screen.findByRole('button', { name: 'tag 0049' })).toBeInTheDocument();
+
+		await user.click(screen.getByRole('treeitem', { name: 'AI' }));
+
+		expect(await screen.findByRole('button', { name: 'other 0249' })).toBeInTheDocument();
+		expect(otherTracker.starts.toSorted((a, b) => a - b)).toEqual(allPageStarts(otherTagNames.length));
 	});
 
 	test('Assign color should be disabled if at max tag colors', async () => {
