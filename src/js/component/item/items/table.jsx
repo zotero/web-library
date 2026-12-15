@@ -19,6 +19,7 @@ import {
 } from '../../../actions';
 import { useItemsState } from '../../../hooks';
 import { isDelKeyDown, isHighlightKeyDown } from '../../../common/event';
+import { getItemIndexOfRow } from '../../../common/state';
 import ScrollEffectComponent from './scroll-effect';
 import { ROW_HEIGHT } from '../../../constants/constants';
 import { selectItemsKeyboard, selectItemsRange } from '../../../common/selection';
@@ -164,22 +165,21 @@ const ItemsTable = props => {
 		if (keys && !!keys[index]) {
 			return true; // loaded
 		}
-		return requests.some(r => index >= r[0] && index < r[1]); // loading
-	}, [keys, requests]);
+		const itemIndex = getItemIndexOfRow(injectPoints, index);
+		return requests.some(r => itemIndex >= r[0] && itemIndex < r[1]); // loading
+	}, [injectPoints, keys, requests]);
 
 	const handleLoadMore = useCallback((startIndex, stopIndex) => {
-		let offset = 0;
-		for (let i = 0; i <= injectPoints.length; i++) {
-			if (injectPoints[i] <= startIndex) {
-				offset++;
-			}
-		}
-		dispatch(fetchSource({ startIndex: Math.max(startIndex - offset, 0), stopIndex, itemsSource,
-			libraryKey, collectionKey, isTrash, isMyPublications, search: q, qmode, tags,
-			sortBy: sortByPreference, sortDirection: sortDirectionPreference })
+		const itemsRange = {
+			startIndex: getItemIndexOfRow(injectPoints, startIndex),
+			stopIndex: getItemIndexOfRow(injectPoints, stopIndex),
+		};
+		dispatch(fetchSource({ ...itemsRange, itemsSource, libraryKey, collectionKey, isTrash,
+			isMyPublications, search: q, qmode, tags, sortBy: sortByPreference,
+			sortDirection: sortDirectionPreference })
 		);
 
-		lastRequest.current = { startIndex, stopIndex };
+		lastRequest.current = itemsRange;
 	}, [collectionKey, dispatch, injectPoints, isMyPublications, isTrash, itemsSource, libraryKey, qmode, q, sortByPreference, sortDirectionPreference, tags]);
 
 	const handleFileHoverOnRow = useCallback((isOverRow, dropZone) => {

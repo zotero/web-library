@@ -289,17 +289,36 @@ const injectTrashedCollections = (itemsState, collectionsState, dataObjectsState
 		return { ...itemsState, keys: trashedCollections.map(collection => collection.key), injectPoints: trashedCollections.map((_, i) => i), totalCount: trashedCollections.length };
 	}
 
-	const keysTrash = [...itemsState.keys];
 	const compareFn = (keyA, keyB) => {
 		return compareItem(meta.mappings, dataObjectsState[keyA], dataObjectsState[keyB], itemsState.sortBy);
 	};
+	const compareInSortOrder = (keyA, keyB) => {
+		return itemsState.sortDirection === 'asc' ? compareFn(keyA, keyB) : compareFn(keyB, keyA);
+	};
 
-	trashedCollections.forEach((collection) => {
-		const index = binarySearch(keysTrash, collection.key, compareFn, itemsState.sortDirection);
-		keysTrash.splice(index, 0, collection.key);
+	// Items not fetched yet cannot be compared, so a collection is placed among the fetched items
+	// only: right before the first fetched item that sorts after it, or at the end.
+	const fetchedIndices = [];
+	const fetchedKeys = [];
+	itemsState.keys.forEach((key, index) => {
+		if (key) {
+			fetchedIndices.push(index);
+			fetchedKeys.push(key);
+		}
 	});
 
-	const indices = trashedCollections.map((collection) => keysTrash.indexOf(collection.key));
+	const placements = trashedCollections.map(collection => {
+		const position = binarySearch(fetchedKeys, collection.key, compareFn, itemsState.sortDirection);
+		const itemIndex = position < fetchedIndices.length ? fetchedIndices[position] : itemsState.keys.length;
+		return { key: collection.key, itemIndex };
+	});
+	placements.sort((a, b) => (a.itemIndex - b.itemIndex) || compareInSortOrder(a.key, b.key));
+
+	const keysTrash = [...itemsState.keys];
+	for (let i = placements.length - 1; i >= 0; i--) {
+		keysTrash.splice(placements[i].itemIndex, 0, placements[i].key);
+	}
+	const indices = placements.map(({ itemIndex }, i) => itemIndex + i);
 
 	return { ...itemsState, keys: keysTrash, injectPoints: indices, totalCount: itemsState.totalResults + trashedCollections.length };
 }

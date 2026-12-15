@@ -85,5 +85,17 @@ const getParamsFromPath = (path) => {
 	return null;
 };
 
+// Rows of collections injected into the trash are not among the items the API pages through, so
+// an item's index in a request is its row index less the number of collections above it.
+const getItemIndexOfRow = (injectPoints, rowIndex) => {
+	let itemIndex = rowIndex;
+	for (const injectPoint of injectPoints) {
+		if (injectPoint < rowIndex) {
+			itemIndex--;
+		}
+	}
+	return itemIndex;
+};
 
-export { getItemsSource, getCollectionsPath, getItemKeysPath, getSerializedQuery, getParamsFromPath };
+
+export { getItemsSource, getCollectionsPath, getItemIndexOfRow, getItemKeysPath, getSerializedQuery, getParamsFromPath };
