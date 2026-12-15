@@ -164,6 +164,11 @@ const getSortKeyForItemType = (mappings, sortKey, itemType) => {
 		mappings[itemType][sortKey] : sortKey;
 }
 
+// Matches the API, which sorts titles without the first character if it is an opening bracket, quote,
+// dash or space, and then also without any closing brackets, quotes, dashes and spaces at the end
+const SORT_TITLE_PATTERN = /^[[({\-"'“‘ ](.*?)[\])}\-"'”’ ]*$/;
+const getSortTitle = title => title?.replace(SORT_TITLE_PATTERN, '$1');
+
 const getSortKeyValue = (mappings, item, sortBy = 'title') => {
 	sortBy = columnProperties[sortBy].sortKey;
 
@@ -173,11 +178,11 @@ const getSortKeyValue = (mappings, item, sortBy = 'title') => {
 
 	if (!item.itemType && item.name && sortBy === 'title') {
 		// must be a collection
-		return item.name;
+		return getSortTitle(item.name);
 	}
 
 	if (item.itemType === 'note' && sortBy === 'title') {
-		return getZotero().Utilities.Item.noteToTitle(item.note || '');
+		return getSortTitle(getZotero().Utilities.Item.noteToTitle(item.note || ''));
 	}
 
 	if(sortBy === 'creator') {
@@ -191,8 +196,8 @@ const getSortKeyValue = (mappings, item, sortBy = 'title') => {
 		return item[Symbol.for('meta')]?.createdByUser?.username;
 	}
 
-	const sortKey = getSortKeyForItemType(mappings, sortBy, item.itemType);
-	return item[sortKey];
+	const value = item[getSortKeyForItemType(mappings, sortBy, item.itemType)];
+	return sortBy === 'title' ? getSortTitle(value) : value;
 }
 
 
