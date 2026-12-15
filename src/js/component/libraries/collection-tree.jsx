@@ -98,6 +98,16 @@ const getParentKeys = (collectionKey, dataObjects) => {
 	return parents;
 }
 
+// As in desktop Zotero, a removed node and its subtree are replaced by the row below, or the row above if it was last
+const getRowReplacingNode = nodeEl => {
+	const subtreeEl = nodeEl.closest('li');
+	const rows = Array.from(nodeEl.closest('[role="tree"]').querySelectorAll('[role="treeitem"]')).filter(row =>
+		row === nodeEl || (row.hasAttribute('tabindex') && row.offsetParent && !subtreeEl.contains(row))
+	);
+	const index = rows.indexOf(nodeEl);
+	return rows[index + 1] ?? rows[index - 1] ?? null;
+}
+
 const ItemsNode = memo(props => {
 	const { pickerMode, level, parentCollectionKey, selectedCollectionKey, itemsSource,
 		selectNode, shouldBeTabbable, ...rest } = props;
@@ -381,12 +391,10 @@ const DotMenu = memo(props => {
 		if(!isTriggerEvent(ev)) {
 			return;
 		}
-		const selector = collection.parentCollection ?
-			`[data-collection-key="${collection.parentCollection}"]` :
-			`[data-key="${parentLibraryKey}"]`;
+		const replacingRow = getRowReplacingNode(toggleRef.current.closest('[role="treeitem"]'));
 
 		setTimeout(() => {
-			focusBySelector(selector);
+			focusBySelector(replacingRow);
 		}, 0);
 
 		dispatch(chunkedUpdateCollectionsTrash([collection.key], parentLibraryKey, 1));

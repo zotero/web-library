@@ -60,6 +60,26 @@ async function holdItemWrites(page) {
 	return release;
 }
 
+// Answers each collection write to My Library as successful.
+function answerCollectionWrites(page) {
+	return page.route(url => url.pathname === '/api/users/1/collections', route => {
+		if(route.request().method() !== 'POST') {
+			return route.fallback();
+		}
+		const patches = route.request().postDataJSON();
+		return route.fulfill({
+			contentType: 'application/json',
+			headers: { 'Last-Modified-Version': '1000001' },
+			body: JSON.stringify({
+				success: Object.fromEntries(patches.map((patch, index) => [index, patch.key])),
+				successful: Object.fromEntries(patches.map((patch, index) => [index, { key: patch.key, version: 1000001, data: patch }])),
+				unchanged: {},
+				failed: {},
+			}),
+		});
+	});
+}
+
 function recordApiRequests(page) {
 	const requests = [];
 	page.on('request', request => {
@@ -489,6 +509,38 @@ test.describe('Desktop Interaction', () => {
 
 		// Focus should return to the collection treeitem
 		await expect(page.getByRole('treeitem', { name: 'AI' })).toBeFocused();
+	});
+
+	test('Deleting a collection moves focus to the row below without scrolling the tree', async ({ page, serverPort }) => {
+		await page.setViewportSize({ width: 1280, height: 400 });
+		server = await loadFixtureState('desktop-test-user-library-view', serverPort, page);
+		await answerCollectionWrites(page);
+		const myLibraryNode = page.getByRole('treeitem', { name: 'My Library' });
+		const musicNode = page.getByRole('treeitem', { name: 'Music' });
+
+		await musicNode.evaluate(el => el.scrollIntoView({ block: 'start' }));
+		await expect(myLibraryNode).not.toBeInViewport();
+
+		await musicNode.hover();
+		await musicNode.getByRole('button', { name: 'More' }).click();
+		await page.getByRole('menuitem', { name: 'Delete' }).click();
+		await expect(musicNode).toHaveCount(0);
+		await expect(page.getByRole('treeitem', { name: 'My Publications' })).toBeFocused();
+		await expect(myLibraryNode).not.toBeInViewport();
+	});
+
+	test('Deleting an expanded collection moves focus past its subcollections', async ({ page, serverPort }) => {
+		server = await loadFixtureState('desktop-test-user-library-view', serverPort, page);
+		await answerCollectionWrites(page);
+		const dogsNode = page.getByRole('treeitem', { name: 'Dogs' });
+
+		await dogsNode.getByRole('button', { name: 'Expand' }).click();
+		await expect(page.getByRole('treeitem', { name: 'Goldens' })).toBeVisible();
+
+		await dogsNode.getByRole('button', { name: 'More' }).click();
+		await page.getByRole('menuitem', { name: 'Delete' }).click();
+		await expect(dogsNode).toHaveCount(0);
+		await expect(page.getByRole('treeitem', { name: 'Formatting' })).toBeFocused();
 	});
 
 	test('Tabbing away while a new subcollection is saving does not cancel it', async ({ page, serverPort }) => {
@@ -950,22 +1002,7 @@ test.describe('Desktop Interaction', () => {
 
 	test('Going back after deleting the current collection returns to the collection shown before', async ({ page, serverPort }) => {
 		server = await loadFixtureState('desktop-test-user-item-view', serverPort, page);
-		await page.route(url => url.pathname === '/api/users/1/collections', route => {
-			if(route.request().method() !== 'POST') {
-				return route.fallback();
-			}
-			const patches = route.request().postDataJSON();
-			return route.fulfill({
-				contentType: 'application/json',
-				headers: { 'Last-Modified-Version': '1000001' },
-				body: JSON.stringify({
-					success: Object.fromEntries(patches.map((patch, index) => [index, patch.key])),
-					successful: Object.fromEntries(patches.map((patch, index) => [index, { key: patch.key, version: 1000001, data: patch }])),
-					unchanged: {},
-					failed: {},
-				}),
-			});
-		});
+		await answerCollectionWrites(page);
 		const aiNode = page.locator('[data-collection-key="I6WUED2Y"]');
 		const dogsNode = page.locator('[data-collection-key="WTTJ2J56"]');
 		await aiNode.click();
