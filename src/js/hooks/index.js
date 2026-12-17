@@ -11,3 +11,4 @@ export * from './use-tags';
 export * from './use-sortable';
 export * from './use-system-color-scheme';
 export * from './use-scroll-speed-gate';
+export * from './use-library-details-link';

@@ -7,7 +7,7 @@ import { itemsSourceLabel } from '../common/format';
 import { makeChildMap } from '../common/collection';
 import { triggerSelectMode, navigate } from '../actions';
 import { get } from '../utils';
-import { useEditMode } from '../hooks';
+import { useEditMode, useLibraryDetailsLink } from '../hooks';
 
 const ROOT_NODE = {
 	key: 'root',
@@ -43,6 +43,7 @@ const TouchHeaderWrap = memo(({ className, variant }) => {
 	// collections are prefetched so if item is null, it's not a collection
 	const isCollection = item?.[Symbol.for('type')] === 'collection';
 	const { isReadOnly } = libraryConfig;
+	const detailsLink = useLibraryDetailsLink(libraryKey);
 	const childMap = useMemo(() => makeChildMap(Object.values(collections || {})), [collections]);
 	const [isEditing, ] = useEditMode();
 
@@ -140,7 +141,7 @@ const TouchHeaderWrap = memo(({ className, variant }) => {
 	const selectedNode = isLastNodeCurrentlySelectedCollection ? path[path.length - 1] : itemsSourceNode;
 
 	var touchHeaderPath, shouldIncludeEditButton, shouldIncludeItemListOptions, shouldIncludeItemOptions,
-			shouldIncludeCollectionOptions, shouldHandleSelectMode, shouldIncludeCollectionTrashOptions = false;
+			canIncludeCollectionOptions, shouldHandleSelectMode, shouldIncludeCollectionTrashOptions = false;
 	let navigationName = '';
 
 	switch(variant) {
@@ -156,8 +157,8 @@ const TouchHeaderWrap = memo(({ className, variant }) => {
 			shouldIncludeItemOptions = !isCollection && !isEmbedded && !isEditing && !drilldownNode && !!item && view === 'item-details';
 			shouldIncludeItemListOptions = view === 'item-list' && !isSelectMode;
 			shouldHandleSelectMode = view === 'item-list';
-			shouldIncludeCollectionOptions = view !== 'libraries' &&
-				!isReadOnly && !shouldIncludeEditButton &&
+			canIncludeCollectionOptions = view !== 'libraries' &&
+				!shouldIncludeEditButton &&
 				!shouldIncludeItemListOptions && !shouldHandleSelectMode &&
 				!isCollection; // collection options (e.g. "New Collection") are displayed at library and collection level. `isCollection` is true when current view is data object details and data object is a collection
 			shouldIncludeCollectionTrashOptions = isCollection && !isReadOnly && !isSelectMode && isTrash;
@@ -168,7 +169,7 @@ const TouchHeaderWrap = memo(({ className, variant }) => {
 			if(isLastNodeCurrentlySelectedCollection) {
 				touchHeaderPath.pop();
 			}
-			shouldIncludeCollectionOptions = !isReadOnly;
+			canIncludeCollectionOptions = true;
 			navigationName = 'Collections';
 		break;
 		case TouchHeaderWrap.variants.SOURCE:
@@ -201,6 +202,10 @@ const TouchHeaderWrap = memo(({ className, variant }) => {
 
 	touchHeaderPath = touchHeaderPath.filter(Boolean);
 
+	const isLibraryCurrentNode = touchHeaderPath[touchHeaderPath.length - 1]?.type === 'library';
+	const libraryDetailsLink = canIncludeCollectionOptions && isLibraryCurrentNode ? detailsLink : null;
+	const shouldIncludeCollectionOptions = canIncludeCollectionOptions && (!isReadOnly || !!libraryDetailsLink);
+
 	const selectedItemsCount = itemKeys.length;
 	const collectionHasChildren = collectionKey in childMap;
 
@@ -221,6 +226,8 @@ const TouchHeaderWrap = memo(({ className, variant }) => {
 			collectionHasChildren={ collectionHasChildren }
 			isEditing={ isEditing }
 			isModal={ false }
+			isReadOnly={ isReadOnly }
+			libraryDetailsLink={ libraryDetailsLink }
 			isSelectMode={ isSelectMode }
 			navigationName={ navigationName }
 			onNavigate={ onNavigate }

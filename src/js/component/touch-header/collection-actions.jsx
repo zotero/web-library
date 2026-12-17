@@ -6,7 +6,7 @@ import { COLLECTION_ADD } from '../../constants/modals';
 import { toggleModal } from '../../actions';
 
 const CollectionActions = props => {
-	const { collectionKey, collectionHasChildren } = props;
+	const { collectionKey, collectionHasChildren, isReadOnly, libraryDetailsLink } = props;
 	const isSingleColumn = useSelector(state => state.device.isSingleColumn);
 	const collectionParentKey = useSelector(state => state.libraries[state.current.libraryKey]?.dataObjects[collectionKey]?.parentCollection);
 	const dispatch = useDispatch();
@@ -48,11 +48,19 @@ const CollectionActions = props => {
 				/>
 			</DropdownToggle>
 			<DropdownMenu>
-				<DropdownItem onClick={ handleNewCollectionClick }>
-					{ collectionKey && (isSingleColumn || (!isSingleColumn && (collectionHasChildren || (!collectionHasChildren && collectionParentKey)))) ?
-						"Add Subcollection" : "New Collection"
-					}
-				</DropdownItem>
+				{ !isReadOnly && (
+					<DropdownItem onClick={ handleNewCollectionClick }>
+						{ collectionKey && (isSingleColumn || (!isSingleColumn && (collectionHasChildren || (!collectionHasChildren && collectionParentKey)))) ?
+							"Add Subcollection" : "New Collection"
+						}
+					</DropdownItem>
+				) }
+				{ !isReadOnly && libraryDetailsLink && <DropdownItem divider /> }
+				{ libraryDetailsLink && (
+					<DropdownItem tag="a" href={ libraryDetailsLink.href }>
+						{ libraryDetailsLink.label }
+					</DropdownItem>
+				) }
 			</DropdownMenu>
 		</Dropdown>
 	);

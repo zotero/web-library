@@ -14,8 +14,8 @@ import CollectionTrashOptions from './touch-header/collection-trash-options';
 import { Toolbar, ToolGroup } from './ui/toolbars';
 
 const TouchHeader = props => {
-	const { className, collectionKey, collectionHasChildren, isModal, isSelectMode, navigationName,
-		onNavigate, onSelectModeToggle, path = [], shouldHideNav, shouldIncludeEditButton,
+	const { className, collectionKey, collectionHasChildren, isModal, isReadOnly, isSelectMode, libraryDetailsLink,
+		navigationName, onNavigate, onSelectModeToggle, path = [], shouldHideNav, shouldIncludeEditButton,
 		shouldIncludeItemListOptions, shouldIncludeItemOptions, shouldIncludeCollectionOptions, shouldHandleSelectMode,
 		shouldIncludeCollectionTrashOptions, searchBar, selectedItemsCount } = props;
 
@@ -56,6 +56,8 @@ const TouchHeader = props => {
 								<CollectionActions
 									collectionKey={ collectionKey }
 									collectionHasChildren={ collectionHasChildren }
+									isReadOnly={ isReadOnly }
+									libraryDetailsLink={ libraryDetailsLink }
 								/>
 							</ToolGroup>
 						</div>

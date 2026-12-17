@@ -1,6 +1,6 @@
-import { loadFixtureState, closeServer } from '../utils/fixed-state-server.js';
+import { closeServer, getServer, loadFixtureState, makeCustomHandler } from '../utils/fixed-state-server.js';
 import { test, expect } from '../utils/playwright-fixtures.js';
-import { isSingleColumn } from '../utils/common.js';
+import { isSingleColumn, waitForLoad } from '../utils/common.js';
 
 const DOGS_COLLECTION_KEY = 'WTTJ2J56';
 const ITEM_KEY = '3JCLFUG4';
@@ -33,6 +33,38 @@ const asItemType = (itemType, titleField) => ({
 		}
 		return state;
 	}
+});
+
+// A read-only group, as configured when viewing a public group. "Parent" has a subcollection, so the touch header
+// shows it as the current node on every device.
+const withPublicGroup = {
+	patchState: state => {
+		state.config.libraries.push({ key: 'g777', id: 777, name: 'Public Group', slug: 'public_group',
+			isGroupLibrary: true, isReadOnly: true, isFileUploadAllowed: false, isExternal: true, isPublic: true });
+		return state;
+	}
+};
+
+const makePublicGroupCollection = (key, name, parentCollection = false, numCollections = 0) => ({
+	key, version: 1, library: { type: 'group', id: 777, name: 'Public Group' },
+	meta: { numCollections, numItems: 0 },
+	data: { key, version: 1, name, parentCollection, relations: {} },
+});
+
+const publicGroupHandlers = [
+	makeCustomHandler('/api/groups/777/collections', [
+		makePublicGroupCollection('PARENT77', 'Parent', false, 1),
+		makePublicGroupCollection('CHILD777', 'Child', 'PARENT77'),
+	]),
+	makeCustomHandler('/api/groups/777/settings/', { value: null, version: 1 }),
+	makeCustomHandler('/api/groups/777/', [], { totalResults: 0 }),
+	makeCustomHandler('/api/groups/5119976/settings/', { value: null, version: 1 }),
+	makeCustomHandler('/api/groups/5119976/', [], { totalResults: 0 }),
+];
+
+// The touch header showing the collection tree: the only one on phones, the one above the sidebar on tablets
+const getCollectionsHeader = page => page.locator('.touch-header').filter({
+	has: page.getByRole('navigation', { name: 'Collections' }).or(page.getByRole('navigation', { name: 'Main' }))
 });
 
 test.describe('Mobile Interaction', () => {
@@ -95,6 +127,40 @@ test.describe('Mobile Interaction', () => {
 		});
 
 		await expect(menuItem).not.toBeVisible();
+	});
+
+	test('Touch header "…" menu offers the group page alongside New Collection where the library is writable', async ({ page, serverPort }) => {
+		server = await getServer('mobile-test-user-library-view', serverPort, publicGroupHandlers, withPublicGroup);
+
+		for(const [path, items] of [
+			['/testuser/library', ['New Collection']],
+			['/groups/5119976/animals/library', ['New Collection', 'Group Details']],
+			['/groups/777/public_group/library', ['Group Details']],
+		]) {
+			await page.goto(`http://localhost:${serverPort}${path}`);
+			await waitForLoad(page);
+			await getCollectionsHeader(page).locator('.dropdown-toggle').tap();
+			await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(items);
+		}
+
+		await expect(page.getByRole('menuitem', { name: 'Group Details' })).toHaveAttribute('href', 'https://www.zotero.org/groups/777');
+		await page.route('https://www.zotero.org/groups/777', route => route.fulfill({
+			contentType: 'text/html', body: '<!doctype html><title>zotero.org</title>'
+		}));
+		await page.getByRole('menuitem', { name: 'Group Details' }).tap();
+		await expect(page).toHaveURL('https://www.zotero.org/groups/777');
+		expect(page.context().pages()).toHaveLength(1);
+	});
+
+	test('Touch header has no "…" menu in a collection of a read-only library', async ({ page, serverPort }) => {
+		server = await getServer('mobile-test-user-library-view', serverPort, publicGroupHandlers, withPublicGroup);
+		await page.goto(`http://localhost:${serverPort}/groups/777/public_group/collections/PARENT77/library`);
+		await waitForLoad(page);
+
+		const header = getCollectionsHeader(page);
+		await expect(header.getByText('Parent', { exact: true })).toBeVisible();
+		await expect(page.getByRole('treeitem', { name: 'Child' })).toBeVisible();
+		await expect(header.locator('.dropdown-toggle')).toHaveCount(0);
 	});
 
 	test('Collection tree level slides out as the item list slides in', async ({ page, serverPort }) => {

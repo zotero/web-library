@@ -190,11 +190,12 @@ const VirtualCollectionNode = memo(props => {
 				);
 				focusTarget = parentNode?.querySelector('.dropdown-toggle');
 			} else {
-				// Top-level: focus the "+" button on library node
+				// Top-level: focus the library node's "+" button, or its "More" dropdown toggle where
+				// adding a collection is in that menu
 				const libraryNode = levelRoot.querySelector(
 					`[data-key="${parentLibraryKey}"]`
 				);
-				focusTarget = libraryNode?.querySelector('.btn-icon-plus');
+				focusTarget = libraryNode?.querySelector('.btn-icon-plus, .dropdown-toggle');
 			}
 		}
 

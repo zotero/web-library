@@ -96,6 +96,24 @@ const animalsGroupHandlers = [
 	makeCustomHandler('/api/groups/5119976/', [], { totalResults: 0 }),
 ];
 
+// A read-only group and another user's library, as configured when viewing public libraries
+const withOtherLibraries = {
+	patchState: state => {
+		state.config.libraries.push(
+			{ key: 'g777', id: 777, name: 'Public Group', slug: 'public_group', isGroupLibrary: true, isReadOnly: true,
+				isFileUploadAllowed: false, isExternal: true, isPublic: true },
+			{ key: 'u999', id: '999', name: "jdoe's Library", slug: 'jdoe', isGroupLibrary: false, isReadOnly: true,
+				isFileUploadAllowed: false, isExternal: true, isPublic: true },
+		);
+		return state;
+	}
+};
+
+// zotero.org is not served in tests, so a blank page stands in for it
+function routeWebsitePage(page, url) {
+	return page.route(url, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>zotero.org</title>' }));
+}
+
 async function switchToAnimalsGroup(page) {
 	await page.getByRole('treeitem', { name: 'Animals' }).click();
 	await expect(page).toHaveURL(/\/groups\/5119976\//);
@@ -729,6 +747,124 @@ test.describe('Desktop Interaction', () => {
 		await expect(renameItem).toBeVisible();
 		// The first non-disabled item ("Rename") should be focused again
 		await expect(renameItem).toBeFocused();
+	});
+
+	test('Library "More" menu links groups and other libraries to their pages on the website', async ({ page, serverPort }) => {
+		server = await getServer('desktop-test-user-library-view', serverPort, [], withOtherLibraries);
+		await page.goto(`http://localhost:${serverPort}/testuser/library`);
+		await waitForLoad(page);
+
+		// My Library has no page to link to, so it keeps the "+" button
+		const myLibraryNode = page.getByRole('treeitem', { name: 'My Library', exact: true });
+		await expect(myLibraryNode.getByTitle('More')).toHaveCount(0);
+		await expect(myLibraryNode.getByTitle('Add Collection')).toHaveCount(1);
+
+		for(const [name, items, href] of [
+			['Animals', ['New Collection', 'Group Details'], 'https://www.zotero.org/groups/5119976'],
+			['Public Group', ['Group Details'], 'https://www.zotero.org/groups/777'],
+			["jdoe's Library", ['User Profile'], 'https://www.zotero.org/jdoe'],
+		]) {
+			const libraryNode = page.getByRole('treeitem', { name, exact: true });
+			await expect(libraryNode.getByTitle('Add Collection')).toHaveCount(0);
+			await libraryNode.hover();
+			await libraryNode.getByTitle('More').click();
+			const menuItems = page.getByRole('menu').getByRole('menuitem');
+			await expect(menuItems).toHaveText(items);
+			await expect(menuItems.last()).toHaveAttribute('href', href);
+			await menuItems.last().hover();
+			await expect(menuItems.last()).toHaveCSS('text-decoration-line', 'none');
+			await page.keyboard.press('Escape');
+			await expect(menuItems).toHaveCount(0);
+		}
+
+		await routeWebsitePage(page, 'https://www.zotero.org/jdoe');
+		const libraryNode = page.getByRole('treeitem', { name: "jdoe's Library", exact: true });
+		await libraryNode.hover();
+		await libraryNode.getByTitle('More').click();
+		await page.getByRole('menuitem', { name: 'User Profile' }).click();
+		await expect(page).toHaveURL('https://www.zotero.org/jdoe');
+		expect(page.context().pages()).toHaveLength(1);
+	});
+
+	test('Library "More" menu is reachable using keyboard', async ({ page, serverPort }) => {
+		server = await getServer('desktop-test-user-library-view', serverPort, [
+			makeCustomHandler('/api/groups/777/', [], { totalResults: 0 }),
+		], withOtherLibraries);
+		await page.goto(`http://localhost:${serverPort}/testuser/library`);
+		await waitForLoad(page);
+		await routeWebsitePage(page, 'https://www.zotero.org/groups/777');
+
+		const libraryNode = page.getByRole('treeitem', { name: 'Public Group', exact: true });
+		await libraryNode.focus();
+
+		// The first ArrowRight opens the library, which has no collections, so the second one reaches the "More" button
+		await page.keyboard.press('ArrowRight');
+		await expect(libraryNode).not.toHaveAttribute('aria-expanded');
+		await page.keyboard.press('ArrowRight');
+		const moreButton = libraryNode.getByTitle('More');
+		await expect(moreButton).toBeFocused();
+
+		await page.keyboard.press('Enter');
+		const link = page.getByRole('menuitem', { name: 'Group Details' });
+		await expect(link).toBeFocused();
+
+		await page.keyboard.press('ArrowLeft');
+		await expect(link).toHaveCount(0);
+		await expect(libraryNode).toBeFocused();
+
+		await page.keyboard.press('ArrowRight');
+		await expect(moreButton).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(link).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(page).toHaveURL('https://www.zotero.org/groups/777');
+	});
+
+	test('New Collection in the library "More" menu adds a collection to the library', async ({ page, serverPort }) => {
+		const birds = { key: 'BIRDS001', version: 1000000, library: { type: 'group', id: 5119976, name: 'Animals' },
+			meta: { numCollections: 0, numItems: 0 }, data: { key: 'BIRDS001', version: 1000000, name: 'Birds', parentCollection: false, relations: {} } };
+		server = await getServer('desktop-test-user-library-view', serverPort, [
+			makeWriteHandler('/api/groups/5119976/collections', 'POST', { success: { 0: birds.key }, successful: { 0: birds }, unchanged: {}, failed: {} }),
+			...animalsGroupHandlers,
+		]);
+		await page.goto(`http://localhost:${serverPort}/testuser/library`);
+		await waitForLoad(page);
+
+		const libraryNode = page.getByRole('treeitem', { name: 'Animals', exact: true });
+		await libraryNode.hover();
+		await libraryNode.getByTitle('More').click();
+		await page.getByRole('menuitem', { name: 'New Collection' }).click();
+
+		const input = page.getByRole('textbox', { name: 'New Collection' });
+		await expect(input).toBeFocused();
+		await expect(page.getByRole('menu')).toHaveCount(0);
+		await input.fill('Birds');
+		await page.keyboard.press('Enter');
+		await expect(page.getByRole('treeitem', { name: 'Birds', exact: true })).toBeFocused();
+	});
+
+	test('Cancelling a new collection started from the library "More" menu returns focus to the menu button', async ({ page, serverPort }) => {
+		server = await getServer('desktop-test-user-library-view', serverPort, animalsGroupHandlers);
+		await page.goto(`http://localhost:${serverPort}/testuser/library`);
+		await waitForLoad(page);
+
+		const libraryNode = page.getByRole('treeitem', { name: 'Animals', exact: true });
+		await libraryNode.focus();
+		await page.keyboard.press('ArrowRight');
+		await expect(libraryNode).toHaveAttribute('aria-expanded', 'true');
+		await page.keyboard.press('ArrowRight');
+		const moreButton = libraryNode.getByTitle('More');
+		await expect(moreButton).toBeFocused();
+
+		await page.keyboard.press('Enter');
+		await expect(page.getByRole('menuitem', { name: 'New Collection' })).toBeFocused();
+		await page.keyboard.press('Enter');
+		const input = page.getByRole('textbox', { name: 'New Collection' });
+		await expect(input).toBeFocused();
+
+		await page.keyboard.press('Escape');
+		await expect(input).toHaveCount(0);
+		await expect(moreButton).toBeFocused();
 	});
 
 	test('Column Selector dropdown focuses first column option', async ({ page, serverPort }) => {

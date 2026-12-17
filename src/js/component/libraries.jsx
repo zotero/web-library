@@ -2,7 +2,7 @@ import { Fragment, forwardRef, memo, useCallback, useState, useEffect, useImpera
 	useMemo, useRef, } from 'react';
 import { flushSync } from 'react-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { Button, Icon, Spinner } from 'web-common/components';
+import { Button, Dropdown, DropdownToggle, DropdownMenu, DropdownItem, Icon, Spinner } from 'web-common/components';
 import { useFocusManager, usePrevious } from 'web-common/hooks';
 import { noop, pick } from 'web-common/utils';
 
@@ -11,10 +11,101 @@ import cx from 'classnames';
 import Node from './libraries/node';
 import { createAttachmentsFromDropped, createCollection, fetchAllCollections, fetchLibrarySettings, navigate } from '../actions';
 import { get, stopPropagation, getUniqueId } from '../utils';
+import { useLibraryDetailsLink } from '../hooks';
 import { PICKS_SINGLE_COLLECTION, PICKS_MULTIPLE_COLLECTIONS } from '../constants/picker-modes';
 
+const LibraryDotMenu = memo(({ detailsLink, focusBySelector, libraryKey, onNewCollection }) => {
+	const [isOpen, setIsOpen] = useState(false);
+	const toggleRef = useRef(null);
+
+	const handleToggle = useCallback(() => {
+		setIsOpen(isOpen => !isOpen);
+	}, []);
+
+	const handleNewCollectionClick = useCallback(ev => {
+		// close the menu before the new collection's input takes focus, rather than after it
+		ev.preventDefault();
+		flushSync(() => {
+			setIsOpen(false);
+		});
+		onNewCollection();
+	}, [onNewCollection]);
+
+	const handleDropdownMenuKeyDown = useCallback(ev => {
+		if(ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+			ev.preventDefault();
+			ev.stopPropagation();
+			setIsOpen(false);
+			focusBySelector(`[data-key="${libraryKey}"]`);
+		}
+	}, [focusBySelector, libraryKey]);
+
+	// Stop blur propagation only when focus stays within the dropdown menu.
+	const handleDropdownItemBlur = useCallback(ev => {
+		const menu = ev.currentTarget.closest('[role="menu"]');
+		if(menu?.contains(ev.relatedTarget)) {
+			ev.stopPropagation();
+		}
+	}, []);
+
+	// the menu is positioned once, so it closes rather than drifting away from the scrolled tree
+	useEffect(() => {
+		const scrollContainer = isOpen ? toggleRef.current?.closest('.collection-tree') : null;
+		if(!scrollContainer) {
+			return;
+		}
+		const handleScroll = () => setIsOpen(false);
+		scrollContainer.addEventListener('scroll', handleScroll, { passive: true });
+		return () => scrollContainer.removeEventListener('scroll', handleScroll);
+	}, [isOpen]);
+
+	return (
+		<Dropdown
+			isOpen={ isOpen }
+			onToggle={ handleToggle }
+			placement="bottom-end"
+			strategy="fixed"
+			portal={ true }
+		>
+			<DropdownToggle
+				ref={ toggleRef }
+				tabIndex={ -3 }
+				className="btn-icon dropdown-toggle"
+				title="More"
+				onMouseDown={ stopPropagation }
+			>
+				<Icon type={ '16/options' } width="16" height="16" />
+			</DropdownToggle>
+			<DropdownMenu onKeyDown={ handleDropdownMenuKeyDown }>
+				{ onNewCollection && (
+					<Fragment>
+						<DropdownItem
+							onBlur={ handleDropdownItemBlur }
+							onMouseDown={ stopPropagation }
+							onClick={ handleNewCollectionClick }
+						>
+							New Collection
+						</DropdownItem>
+						<DropdownItem divider />
+					</Fragment>
+				) }
+				<DropdownItem
+					tag="a"
+					href={ detailsLink.href }
+					onBlur={ handleDropdownItemBlur }
+					onMouseDown={ stopPropagation }
+				>
+					{ detailsLink.label }
+				</DropdownItem>
+			</DropdownMenu>
+		</Dropdown>
+	);
+});
+
+LibraryDotMenu.displayName = 'LibraryDotMenu';
+
 const LibraryNode = props => {
-	const { addVirtual, isOpen, isFileUploadAllowed, isMyLibrary, isReadOnly, isSelected, libraryKey, name,
+	const { addVirtual, focusBySelector, isOpen, isFileUploadAllowed, isMyLibrary, isReadOnly, isSelected, libraryKey, name,
 		pickerMode, pickerNavigate, pickerPick, pickerSkipLibraries = [], pickerRequireFileUpload, picked = [], pickerAllowRoot, onNodeSelected =
 		noop, shouldBeTabbable, toggleOpen, virtual } = props;
 	const dispatch = useDispatch();
@@ -24,12 +115,15 @@ const LibraryNode = props => {
 	const isTouchOrSmall = useSelector(state => state.device.isTouchOrSmall);
 	const isTrash = useSelector(state => state.current.isTrash);
 	const isMyPublications = useSelector(state => state.current.isMyPublications);
+	const detailsLink = useLibraryDetailsLink(libraryKey);
 	const id = useRef(getUniqueId('library-'));
 	const subtreeGroupId = useRef(getUniqueId('library-group-'));
 	const hasChecked = totalResults !== null;
 	const shouldShowSpinner = !isTouchOrSmall && isFetchingAll;
 	const isPicked = picked.some(({ collectionKey: c, libraryKey: l }) => l === libraryKey && !c);
 	const pickerPicksCollection = [PICKS_MULTIPLE_COLLECTIONS, PICKS_SINGLE_COLLECTION].includes(pickerMode);
+	// libraries with a "More" menu offer adding a collection there instead of in a separate button
+	const hasDotMenu = !isTouchOrSmall && !pickerMode && !!detailsLink;
 
 	// no nodes inside if device is non-touch (no "All Items" node) and library is read-only (no
 	// trash) and has no collections
@@ -146,7 +240,7 @@ const LibraryNode = props => {
 			<div className="truncate" id={ id.current } title={ name }>{ name }</div>
 			{ shouldShowSpinner && <Spinner small className="mouse" /> }
 			{
-				!shouldShowSpinner && !isReadOnly && !pickerMode && (
+				!shouldShowSpinner && !isReadOnly && !pickerMode && !hasDotMenu && (
 					<Button
 						className="mouse btn-icon-plus"
 						icon
@@ -159,6 +253,14 @@ const LibraryNode = props => {
 					</Button>
 				)
 			}
+			{ !shouldShowSpinner && hasDotMenu && (
+				<LibraryDotMenu
+					detailsLink={ detailsLink }
+					focusBySelector={ focusBySelector }
+					libraryKey={ libraryKey }
+					onNewCollection={ isReadOnly ? null : handleAddVirtualClick }
+				/>
+			) }
 		</Node>
 	);
 }
