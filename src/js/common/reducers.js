@@ -5,18 +5,21 @@ import { getFieldNameFromSortKey } from '../utils';
 
 
 // using splice condenses the array, deleting leaves holes
-const replaceDuplicates = (entries, comparer = null, useSplice = false) => {
-	const seen = [];
-	const compareFn = comparer ? a => seen.some(b => comparer(a,b)) : a => seen.includes(a);
+const replaceDuplicates = (entries, { getKey = entry => entry, useSplice = false } = {}) => {
+	const seen = new Set();
 	const deleteFn = useSplice ? i => entries.splice(i, 1) : i => delete entries[i] ;
 
 	let i = entries.length;
 
 	while(i--) {
-		if(!!entries[i] && compareFn(entries[i])) {
+		if(!entries[i]) {
+			continue;
+		}
+		const key = getKey(entries[i]);
+		if(seen.has(key)) {
 			deleteFn(i);
 		} else {
-			seen.push(entries[i]);
+			seen.add(key);
 		}
 	}
 	return entries;
@@ -136,7 +139,7 @@ const filterTags = (state, removedTags) => {
 
 	const newRawTags = state.rawTags.filter(rt => rt ? !removedTags.includes(rt.tag) : true);
 	const removedCount = state.rawTags.length - newRawTags.length;
-	const tags = replaceDuplicates(newRawTags.map(t => t.tag), null, true);
+	const tags = replaceDuplicates(newRawTags.map(t => t.tag), { useSplice: true });
 
 	return {
 		...state,
@@ -178,12 +181,12 @@ const populateItemKeys = (state, newKeys, action) => {
 }
 
 const populateGroups = (state, newGroups, action) => {
-	return populate(state, newGroups, action, 'groups', items => replaceDuplicates(items, (a, b) => a && b && a.id === b.id));
+	return populate(state, newGroups, action, 'groups', items => replaceDuplicates(items, { getKey: group => group.id }));
 }
 
 const populateTags = (state, newTags, action) => {
 	const data = populate(state, newTags, action, 'rawTags', items => items); // keep duplicate tags in `rawTags`
-	const tags = replaceDuplicates(data.rawTags.map(t => t.tag), null, true);
+	const tags = replaceDuplicates(data.rawTags.map(t => t.tag), { useSplice: true });
 
 	const duplicatesCount = data.rawTags.length - tags.length;
 	const pointer =('start' in action.queryOptions && 'limit' in action.queryOptions && !('tag' in action.queryOptions)) ?
