@@ -1,5 +1,4 @@
 @use "sass:math";
-@use "../../abstracts/mixins/breakpoints";
 @use "../../abstracts/mixins/hairline";
 @use "../../abstracts/mixins/selectors";
 @use "../../abstracts/mixins/utilities";
@@ -36,10 +35,6 @@
 
 		@include hairline.hairline(top, "color-shade-4", $start: (2 * variables.$item-list-padding-x + 28px));
 
-		@include breakpoints.bp-down(xs) {
-			@include hairline.hairline(top, "color-shade-4", $start: variables.$item-list-padding-x);
-		}
-
 		@include selectors.state(".items-list:not(.select-mode)") {
 			padding-right: variables.$item-list-padding-right;
 
@@ -60,10 +55,6 @@
 			padding-right: variables.$item-list-padding-x;
 
 			@include hairline.hairline(top, "color-shade-4", $start: (3 * variables.$item-list-padding-x + variables.$space-lg + 28px));
-
-			@include breakpoints.bp-down(xs) {
-				@include hairline.hairline(top, "color-shade-4", $start: (2 * variables.$item-list-padding-x + variables.$space-lg));
-			}
 		}
 
 		&:focus {
@@ -113,16 +104,8 @@
 					transform: translateY(-0.5px);
 				}
 
-				@include breakpoints.bp-down(xs) {
-					left: variables.$item-list-padding-x;
-				}
-
 				@include selectors.state(".items-list.select-mode") {
 					left: 3 * variables.$item-list-padding-x + variables.$space-lg + 28px;
-
-					@include breakpoints.bp-down(xs) {
-						left: 2 * variables.$item-list-padding-x + 28px;
-					}
 				}
 			}
 		}

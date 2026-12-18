@@ -141,13 +141,13 @@ const ListRow = memo(props => {
 					colorScheme={ colorScheme }
 					width="28"
 					height="28"
-					className="item-type hidden-xs-down"
+					className="item-type"
 				/> :
 				<Icon
 					type={ '28/item-type' }
 					width="28"
 					height="28"
-					className="item-type hidden-xs-down"
+					className="item-type"
 				/>
 			}
 			<div className="flex-column">
