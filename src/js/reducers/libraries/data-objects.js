@@ -11,7 +11,7 @@ import {
 	RECEIVE_DELETE_LIBRARY_SETTINGS, RECEIVE_UPDATE_MULTIPLE_ITEMS, RECEIVE_PATCH_ATTACHMENT,
 	RECEIVE_UPDATE_COLLECTION, RECEIVE_CREATE_COLLECTIONS, RECEIVE_COLLECTIONS_IN_LIBRARY,
 	RECEIVE_DELETE_COLLECTION, RECEIVE_DELETED_CONTENT,
-	RECEIVE_RENAME_ATTACHMENT, RECEIVE_ITEMS_SECONDARY
+	RECEIVE_RENAME_ATTACHMENT, RECEIVE_ITEMS_SECONDARY, RECEIVE_SCHEMA
 } from '../../constants/actions.js';
 
 import { get, indexByKey } from '../../utils';
@@ -262,6 +262,11 @@ const dataObjects = (state = {}, action, { bestAttachmentReverseLookup, meta, ta
 				meta,
 				tagColors: {}
 			})]) : state;
+		case RECEIVE_SCHEMA:
+			return mapObject(state, (key, dataObject) => [
+				key,
+				dataObject[Symbol.for('type')] === 'item' ? processItem({ ...dataObject }, { meta, tagColors }) : dataObject
+			]);
 		case RECEIVE_DELETE_TAGS:
 			return mapObject(state, (itemKey, item) => [
 				itemKey,

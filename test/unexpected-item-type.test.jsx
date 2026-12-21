@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { findByRole, getAllByRole, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import schema from 'zotero-schema/schema.json';
 
 import { renderWithProviders } from './utils/render';
 import { MainZotero } from '../src/js/component/main';
@@ -63,7 +64,13 @@ describe('Unexpected Item Types', () => {
 	// test fallback
 	test(`Handle unexpected top level item type`, async () => {
 		let itemsRequested = false;
+		let schemaRequests = 0;
 		server.use(
+			// an unknown item type makes the web library check for a newer schema
+			http.get('https://api.zotero.org/schema', () => {
+				schemaRequests++;
+				return HttpResponse.json(schema);
+			}),
 			http.get('https://api.zotero.org/users/475425/items/top', () => {
 				itemsRequested = true;
 				return HttpResponse.json([
@@ -90,5 +97,6 @@ describe('Unexpected Item Types', () => {
 		await userEvent.click(row);
 		expect(await screen.findByRole('combobox', { name: 'Item Type' }))
 			.toHaveValue('badItemType');
+		expect(schemaRequests).toBe(1);
 	});
 });

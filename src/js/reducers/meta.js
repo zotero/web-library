@@ -2,8 +2,10 @@ import {
 	INVALIDATE_META_CACHE,
 	RECEIVE_SCHEMA,
 	RECEIVE_ITEM_TEMPLATE,
+	REQUEST_SCHEMA_UPDATE,
 } from '../constants/actions.js';
 import { ignoredItemTypes } from '../constants/item-types.js';
+import { getItemTypes, getMappings, locale } from '../common/schema.js';
 import { sortByKey } from '../utils.js';
 
 const itemTemplates = (state = {}, action) => {
@@ -26,10 +28,9 @@ const defaultState = {
 	itemTemplates: {},
 	invalidated: false,
 	isUsingEmbeddedSchema: null,
+	hasRequestedSchemaUpdate: false,
 }
 
-// TODO: localization
-const locale = 'en-US';
 const getSortedByLabel = (entries) => { sortByKey(entries, 'label'); return entries; }
 
 const meta = (state = { ...defaultState }, action) => {
@@ -39,9 +40,7 @@ const meta = (state = { ...defaultState }, action) => {
 				...state,
 				schema: action.schema,
 				isUsingEmbeddedSchema: !!action?.embedded,
-				itemTypes: action.schema.itemTypes.map(({ itemType }) => ({
-					itemType, localized: action.schema.locales?.[locale]?.itemTypes?.[itemType] ?? itemType
-				})),
+				itemTypes: getItemTypes(action.schema),
 				itemTypeOptions: getSortedByLabel(
 					action.schema.itemTypes
 						.filter(({ itemType }) => !ignoredItemTypes.includes(itemType))
@@ -70,23 +69,17 @@ const meta = (state = { ...defaultState }, action) => {
 				itemFields: action.schema.locales?.[locale]?.fields ?
 					Object.entries(action.schema.locales[locale].fields).map(([field, localized]) => ({ field, localized })) :
 					[],
-				mappings: action.schema.itemTypes.reduce((acc, data) => {
-					const itemTypeMappings = data.fields.reduce((fieldsAcc, fieldData) => {
-						if ('baseField' in fieldData) {
-							fieldsAcc[fieldData.baseField] = fieldData.field;
-						}
-						return fieldsAcc;
-					}, {});
-					if (Object.keys(itemTypeMappings).length > 0) {
-						acc[data.itemType] = itemTypeMappings
-					}
-					return acc;
-				}, {})
+				mappings: getMappings(action.schema),
 			}
 		case RECEIVE_ITEM_TEMPLATE:
 			return {
 				...state,
 				itemTemplates: itemTemplates(state.itemTemplates, action)
+			}
+		case REQUEST_SCHEMA_UPDATE:
+			return {
+				...state,
+				hasRequestedSchemaUpdate: true
 			}
 		case INVALIDATE_META_CACHE:
 			return {

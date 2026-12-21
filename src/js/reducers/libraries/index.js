@@ -1,4 +1,4 @@
-import { omit } from 'web-common/utils';
+import { mapObject, omit } from 'web-common/utils';
 
 import attachmentsExportPDF from './attachments-export-pdf';
 import attachmentsMigrateNote from './attachments-migrate-note';
@@ -24,11 +24,22 @@ import tagsInPublicationsItems from './tags-in-publications-items';
 import tagsInTrashItems from './tags-in-trash-items';
 import tagsTop from './tags-top';
 import updating from './updating';
+import { RECEIVE_SCHEMA } from '../../constants/actions';
+import { getItemTypes, getMappings } from '../../common/schema';
 import { get } from '../../utils';
 
 const libraries = (state = {}, action, { itemsPublications, meta } = {})  => {
 	if(action.type === 'RESET_LIBRARY') {
 		return omit(state, action.libraryKey);
+	} else if(action.type === RECEIVE_SCHEMA) {
+		// `meta` predates this action, so items' derived data is recalculated with what the received schema defines
+		const schemaMeta = { mappings: getMappings(action.schema), itemTypes: getItemTypes(action.schema) };
+		return mapObject(state, (libraryKey, library) => {
+			const dataObjectsState = dataObjects(library.dataObjects, action, {
+				tagColors: library.tagColors, meta: schemaMeta
+			});
+			return [libraryKey, { ...library, dataObjects: dataObjectsState, items: dataObjectsState }];
+		});
 	} else if(action.libraryKey) {
 		const collectionsState = collections(get(state, [action.libraryKey, 'collections']), action);
 		const itemsTrashState = itemsTrash(get(state, [action.libraryKey, 'itemsTrash']), action, {

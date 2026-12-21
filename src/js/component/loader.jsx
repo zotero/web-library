@@ -54,8 +54,8 @@ const Loader = () => {
 	const view = useSelector(state => state.current.view);
 	const userLibraryKey = useSelector(state => state.current.userLibraryKey);
 	const config = useSelector(state => state.config);
-	const itemTypes = useSelector(state => state.meta.itemTypes);
-	const itemFields = useSelector(state => state.meta.itemFields);
+	// a boolean rather than the schema data, so that a newer schema replacing it doesn't re-run the readiness check
+	const hasSchema = useSelector(state => !!(state.meta.itemTypes?.length && state.meta.itemFields?.length));
 
 	const tagColors = useSelector(state => get(state, ['libraries', libraryKey, 'tagColors', 'lookup'], null));
 	const isFetchingGroups = useSelector(state => state.fetching.allGroups);
@@ -74,16 +74,16 @@ const Loader = () => {
 	useEffect(() => {
 		if (isReader && tagColors && !isFetchingGroups) {
 			setIsReady(true);
-		} else if (itemTypes?.length && itemFields?.length && tagColors && !isWaitingForCollections && !isFetchingGroups) {
+		} else if (hasSchema && tagColors && !isWaitingForCollections && !isFetchingGroups) {
 			dispatch(redirectIfCollectionNotFound());
 			setIsReady(true);
 		}
-	}, [itemTypes, itemFields, tagColors, isWaitingForCollections, isFetchingGroups, isReader, dispatch]);
+	}, [hasSchema, tagColors, isWaitingForCollections, isFetchingGroups, isReader, dispatch]);
 
 	useEffect(() => {
 		dispatch(preferencesLoad());
 
-		if (!(itemTypes?.length && itemFields?.length)) {
+		if (!hasSchema) {
 			dispatch(initialize());
 		}
 		if (!tagColors) {
