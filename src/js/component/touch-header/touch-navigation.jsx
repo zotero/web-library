@@ -148,12 +148,7 @@ const TouchNavigation = props => {
 	}, [updateLayout]);
 
 	const handleNavigation = useCallback(ev => {
-		const path = headers[ev.currentTarget.dataset.headerId].path;
-		ev.preventDefault();
-		if(ev.type === 'click' ||
-			(ev.type === 'keypress' && (ev.key === 'Enter' || ev.key === ' '))) {
-			onNavigate(path, true);
-		}
+		onNavigate(headers[ev.currentTarget.dataset.headerId].path, true);
 	}, [headers, onNavigate]);
 
 	useEffect(() => {
@@ -194,6 +189,11 @@ const TouchNavigation = props => {
 						const { isCollapsed, maxWidth, shift } = layoutById[header.id] ?? {};
 						const isCentered = header.slot === 'current' || header.slot === 'next';
 						const isLeftAligned = header.slot === 'previous' || header.slot === 'before-last';
+						const isShown = !!header.label && (header.slot === 'previous' || header.slot === 'current');
+						// The button goes inside `.label` or `.back-label`, whichever is visible. Replacing
+						// these elements when a title moves between slots would cut their transitions short.
+						const hasButton = !!header.label && header.slot === 'previous';
+						const isBackShown = hasButton && isCollapsed;
 						const innerStyle = isCentered && maxWidth !== undefined ? {
 							maxWidth,
 							transform: `translate3d(calc(-50% + ${shift}px), 0, 0)`,
@@ -203,6 +203,7 @@ const TouchNavigation = props => {
 								data-id={ header.id}
 								className={ cx(header.slot, { collapsed: isLeftAligned && isCollapsed }) }
 								key={ header.id }
+								aria-hidden={ isShown ? null : 'true' }
 							>
 								<div className="center-axis">
 									<div
@@ -210,16 +211,20 @@ const TouchNavigation = props => {
 										className="inner"
 										style={ innerStyle }
 										onClick={ handleNavigation }
-										onKeyPress={ handleNavigation }
 									>
 										<div
 											className="title"
-											tabIndex={ header.label && header.slot === 'previous' ? 0 : null }>
-											<div className="truncate label">
-												{ header.label }
+											aria-current={ header.slot === 'current' ? 'page' : null }
+										>
+											<div className="truncate label" aria-hidden={ isBackShown ? 'true' : null }>
+												{ hasButton && !isBackShown ? (
+													<button type="button">{ header.label }</button>
+												) : header.label }
 											</div>
-											<div className="back-label" aria-hidden="true">
-												Back
+											<div className="back-label" aria-hidden={ isBackShown ? null : 'true' }>
+												{ isBackShown ? (
+													<button type="button" aria-label={ `Back to ${header.label}` }>Back</button>
+												) : 'Back' }
 											</div>
 										</div>
 									</div>

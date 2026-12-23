@@ -64,7 +64,7 @@ const publicGroupHandlers = [
 
 // The touch header showing the collection tree: the only one on phones, the one above the sidebar on tablets
 const getCollectionsHeader = page => page.locator('.touch-header').filter({
-	has: page.getByRole('navigation', { name: 'Collections' }).or(page.getByRole('navigation', { name: 'Main' }))
+	has: page.getByRole('navigation', { name: 'Breadcrumb' }).or(page.getByRole('navigation', { name: 'Main' }))
 });
 
 test.describe('Mobile Interaction', () => {
@@ -77,14 +77,22 @@ test.describe('Mobile Interaction', () => {
 	test('Tapping "Libraries" in touch header navigates to root libraries view', async ({ page, serverPort }) => {
 		server = await loadFixtureState('mobile-test-user-library-view', serverPort, page);
 
-		// Target the collections touch-nav (on iPad there are two: "Collections" and "Items")
-		const collectionsNav = page.getByRole('navigation', { name: 'Collections' }).or(
+		// Target the collections touch-nav (on iPad there are two: "Breadcrumb" and "Items")
+		const collectionsNav = page.getByRole('navigation', { name: 'Breadcrumb' }).or(
 			page.getByRole('navigation', { name: 'Main' })
 		);
 		await expect(collectionsNav).toBeVisible();
 
-		// The "Libraries" label should be visible as the back/previous button
-		const librariesButton = collectionsNav.locator('.previous .truncate', { hasText: 'Libraries' });
+		// Only the previous and the current title are exposed, the previous one as a button
+		await expect(collectionsNav).toMatchAriaSnapshot(`
+			- list:
+			  - listitem:
+			    - button "Libraries"
+			  - listitem: My Library
+		`);
+		await expect(collectionsNav.locator('[aria-current="page"] .label')).toHaveText('My Library');
+
+		const librariesButton = collectionsNav.getByRole('button', { name: 'Libraries' });
 		await expect(librariesButton).toBeVisible();
 
 		// Tap the "Libraries" back button
@@ -198,7 +206,7 @@ test.describe('Mobile Interaction', () => {
 
 		// On phones the long collection name is the previous title. On tablets it is the current title
 		// in the collections navigation, leaving no room for the previous title.
-		const nav = page.getByRole('navigation', { name: 'Collections' }).or(
+		const nav = page.getByRole('navigation', { name: 'Breadcrumb' }).or(
 			page.getByRole('navigation', { name: 'Main' })
 		);
 		const previous = nav.locator('.previous');
@@ -206,7 +214,7 @@ test.describe('Mobile Interaction', () => {
 		await expect(previous.locator('.back-label')).toHaveCSS('opacity', '1');
 		await expect(previous.locator('.label')).toHaveCSS('opacity', '0');
 
-		await previous.locator('.back-label').tap();
+		await previous.getByRole('button', { name: /^Back to / }).tap();
 		await expect(page).not.toHaveURL(/\/item-list$/);
 	});
 

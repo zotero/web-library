@@ -36,7 +36,7 @@ describe('User Type', () => {
 
 	test('Switch the user type based on the pointing device used', async () => {
 		renderWithProviders(<MainZotero />, { preloadedState: libraryViewState });
-		const searchBoxEl = await screen.findByRole('searchbox', { name: 'Title, Creator, Year' });
+		const searchBoxEl = await screen.findByRole('searchbox', { name: 'Search Title, Creator, Year' });
 
 		expect(window.document.documentElement).toHaveClass('mouse');
 
@@ -59,7 +59,7 @@ describe('User Type', () => {
 	test('Ignore pointing device used if density preference is set to mouse', async () => {
 		setLSItem('zotero-web-library-prefs', JSON.stringify({ version: '1.5.4', density: 'mouse' }));
 		renderWithProviders(<MainZotero />, { preloadedState: libraryViewState });
-		const searchBoxEl = await screen.findByRole('searchbox', { name: 'Title, Creator, Year' });
+		const searchBoxEl = await screen.findByRole('searchbox', { name: 'Search Title, Creator, Year' });
 
 		expect(window.document.documentElement).toHaveClass('mouse');
 
@@ -75,7 +75,7 @@ describe('User Type', () => {
 	test('Drop a stored touch density preference and follow the pointing device used', async () => {
 		setLSItem('zotero-web-library-prefs', JSON.stringify({ version: '1.5.4', density: 'touch', colorScheme: 'dark' }));
 		renderWithProviders(<MainZotero />, { preloadedState: libraryViewState });
-		const searchBoxEl = await screen.findByRole('searchbox', { name: 'Title, Creator, Year' });
+		const searchBoxEl = await screen.findByRole('searchbox', { name: 'Search Title, Creator, Year' });
 
 		const storedPreferences = JSON.parse(getLSItem('zotero-web-library-prefs'));
 		expect(storedPreferences).not.toHaveProperty('density');

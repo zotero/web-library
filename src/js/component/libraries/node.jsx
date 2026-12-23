@@ -216,17 +216,16 @@ const Node = props => {
 				ref={ containerRef }
 			>
 				{ subtree || showTwisty ? (
-					<button
+					<span
+						aria-hidden="true"
 						className="twisty"
 						onDoubleClick={ stopPropagation }
 						onClick={ stopPropagation }
 						onMouseDown={ handleTwistyMouseDown }
-						tabIndex={ -1 }
-						type="button"
 						title={ isOpen ? 'Collapse' : 'Expand' }
 					>
 						<Icon type={ '16/triangle' } width="16" height="16" />
-					</button>
+					</span>
 				) : null }
 				{ children }
 			</div>

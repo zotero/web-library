@@ -4,7 +4,7 @@
 import '@testing-library/jest-dom'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
-import { getByRole, screen } from '@testing-library/react'
+import { getByTitle, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { renderWithProviders } from './utils/render';
@@ -98,7 +98,7 @@ describe('Unexpected URL', () => {
 		await screen.findByRole('grid', { name: 'items' });
 		expect(screen.queryByRole('treeitem', { name: 'group library collection', expanded: false })).not.toBeInTheDocument();
 		const groupLibTreeItem = screen.getByRole('treeitem', { name: 'test user public', expanded: false });
-		await user.click(getByRole(groupLibTreeItem, 'button', { name: 'Expand' }));
+		await user.click(getByTitle(groupLibTreeItem, 'Expand'));
 
 		expect(await screen.findByRole('treeitem', { name: 'group library collection' })).toBeInTheDocument();
 

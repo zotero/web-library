@@ -595,7 +595,7 @@ test.describe('Desktop Modal Focus Management', () => {
 		// which may not have fired yet on Firefox when opened via keyboard through a dropdown.
 		await page.waitForFunction(() => {
 			const modal = document.querySelector('[role="dialog"][aria-label="Select Collection"]');
-			const tree = modal?.querySelector('[aria-label="collection tree"]');
+			const tree = modal?.querySelector('[aria-label="Libraries and Collections"]');
 			return tree === document.activeElement || tree?.contains(document.activeElement);
 		});
 
@@ -638,7 +638,7 @@ test.describe('Desktop Modal Focus Management', () => {
 		// which may not have fired yet when the --after-open class is already present.
 		await page.waitForFunction(() => {
 			const modal = document.querySelector('[role="dialog"][aria-label="Select Collection"]');
-			const tree = modal?.querySelector('[aria-label="collection tree"]');
+			const tree = modal?.querySelector('[aria-label="Libraries and Collections"]');
 			return tree === document.activeElement || tree?.contains(document.activeElement);
 		});
 
@@ -1146,7 +1146,7 @@ test.describe('Desktop Modals -- waiting for writes', () => {
 		await page.getByRole('button', { name: 'Add To Collection' }).click();
 		const modal = page.getByRole('dialog', { name: 'Select Collection' });
 		await expect(modal).toBeVisible();
-		await modal.getByRole('treeitem', { name: 'My Library' }).getByRole('button', { name: 'Expand' }).click();
+		await modal.getByRole('treeitem', { name: 'My Library' }).getByTitle('Expand').click();
 		await modal.getByRole('treeitem', { name: 'Music' }).click();
 		return modal;
 	};
@@ -1158,7 +1158,7 @@ test.describe('Desktop Modals -- waiting for writes', () => {
 		await page.getByRole('menuitem', { name: 'Move Collection' }).click();
 		const modal = page.getByRole('dialog', { name: 'Select Collection' });
 		await expect(modal).toBeVisible();
-		await modal.getByRole('treeitem', { name: 'My Library' }).getByRole('button', { name: 'Expand' }).click();
+		await modal.getByRole('treeitem', { name: 'My Library' }).getByTitle('Expand').click();
 		await modal.getByRole('treeitem', { name: 'Music' }).click();
 		return modal;
 	};
@@ -1284,7 +1284,7 @@ test.describe('Desktop Modals -- waiting for writes', () => {
 	// Goldens is in Dogs, near the end of My Library, so a short dialog has to scroll to show it.
 	// Dogs is aria-disabled when adding (the item is already in it), so Playwright won't click its twisty.
 	const pickGoldens = async modal => {
-		await modal.getByRole('treeitem', { name: 'My Library' }).getByRole('button', { name: 'Expand' }).click();
+		await modal.getByRole('treeitem', { name: 'My Library' }).getByTitle('Expand').click();
 		await modal.getByRole('treeitem', { name: 'Dogs' }).press('ArrowRight');
 		await modal.getByRole('treeitem', { name: 'Goldens' }).click();
 	};
@@ -1372,7 +1372,7 @@ test.describe('Desktop Modals -- unfetched selected items', () => {
 		gate.release();
 		const modal = page.getByRole('dialog', { name: 'Select Collection' });
 		await expect(modal).toBeVisible();
-		await modal.getByRole('treeitem', { name: 'My Library' }).getByRole('button', { name: 'Expand' }).click();
+		await modal.getByRole('treeitem', { name: 'My Library' }).getByTitle('Expand').click();
 		// Both selected items are in "Algorithms", so it can't be picked
 		await expect(modal.getByRole('treeitem', { name: 'Algorithms' })).toHaveAttribute('aria-disabled', 'true');
 	});

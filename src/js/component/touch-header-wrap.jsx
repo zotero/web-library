@@ -170,7 +170,7 @@ const TouchHeaderWrap = memo(({ className, variant }) => {
 				touchHeaderPath.pop();
 			}
 			canIncludeCollectionOptions = true;
-			navigationName = 'Collections';
+			navigationName = 'Breadcrumb';
 		break;
 		case TouchHeaderWrap.variants.SOURCE:
 			touchHeaderPath = [ selectedNode ];

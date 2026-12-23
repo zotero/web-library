@@ -74,8 +74,7 @@ const Navbar = memo(({ entries = [] }) => {
 					/>
 				</a>
 			</h1>
-			<h2 id="site-navigation" className="offscreen">Site navigation</h2>
-			<nav aria-labelledby="site-navigation">
+			<nav aria-label="Site navigation">
 				<ul className="main-nav nav">
 					{ entries.filter(e => e.position === 'left' || !e.position).map( entry => (
 						<MenuEntry

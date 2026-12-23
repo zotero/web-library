@@ -46,7 +46,7 @@ SearchDropdown.displayName = 'SearchDropdown';
 
 const Search = memo(forwardRef((props, ref) => {
 	const { debounce = 300, onFocusNext = noop, onFocusPrev = noop, autoFocus, registerAutoFocus = noop,
-		search = '', searchState = {}, qmode, isAdvancedSearch, onSearch = noop,
+		search = '', searchState = {}, qmode, isAdvancedSearch, onEscape = noop, onSearch = noop,
 		onToggleAdvancedSearch = noop, onResetQuery = noop
 	} = props;
 	const isTouchOrSmall = useSelector(state => state.device.isTouchOrSmall);
@@ -159,8 +159,12 @@ const Search = memo(forwardRef((props, ref) => {
 				performSearch(searchValue, qmodeValue);
 				hasBlurredSinceLastSearch.current = false;
 			}
+		} else if(ev.key === 'Escape') {
+			if(ev.target === inputRef.current && searchValue.length === 0) {
+				onEscape(ev);
+			}
 		}
-	}, [onFocusNext, onFocusPrev, isAdvancedSearch, performSearchDebounce, onResetQuery, onToggleAdvancedSearch, performSearch, searchValue, qmodeValue]);
+	}, [onEscape, onFocusNext, onFocusPrev, isAdvancedSearch, performSearchDebounce, onResetQuery, onToggleAdvancedSearch, performSearch, searchValue, qmodeValue]);
 
 	const handleBlur = useCallback(() => {
 		hasBlurredSinceLastSearch.current = true;
@@ -175,7 +179,7 @@ const Search = memo(forwardRef((props, ref) => {
 				onSelectMode={ handleSelectMode }
 			/>
 			<input
-				aria-label={ modes[qmodeValue] }
+				aria-label={ `Search ${modes[qmodeValue]}` }
 				autoFocus={ autoFocus }
 				className="form-control search-input with-dropdown"
 				onBlur={ handleBlur }

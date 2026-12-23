@@ -5,7 +5,7 @@
 import '@testing-library/jest-dom';
 import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { act, findByRole, getByRole, screen, waitFor } from '@testing-library/react';
+import { act, findByRole, getByRole, getByTitle, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event'
 
 import { renderWithProviders } from './utils/render';
@@ -387,7 +387,7 @@ describe('Test User: Collections', () => {
 		await user.click(getByRole(screen.getByRole('treeitem', { name: 'Cats' }), 'button', { name: 'More' }));
 		await user.click(await screen.findByRole('menuitem', { name: 'Move Collection' }));
 		const dialog = await screen.findByRole('dialog', { name: 'Select Collection' });
-		await user.click(getByRole(getByRole(dialog, 'treeitem', { name: 'My Library' }), 'button', { name: 'Expand' }));
+		await user.click(getByTitle(getByRole(dialog, 'treeitem', { name: 'My Library' }), 'Expand'));
 		await user.click(getByRole(dialog, 'treeitem', { name: 'Algorithms' }));
 		await user.click(getByRole(dialog, 'button', { name: 'Move' }));
 
@@ -441,7 +441,7 @@ describe('Test User: Collections', () => {
 
 		const dialog = await screen.findByRole('dialog', { name: 'Select Collection' });
 		const myLibrary = getByRole(dialog, 'treeitem', { name: 'My Library' });
-		await user.click(getByRole(myLibrary, 'button', { name: 'Expand' }));
+		await user.click(getByTitle(myLibrary, 'Expand'));
 
 		// "Dogs" collection is disabled because it's the current collection
 		expect(getByRole(dialog, 'treeitem', { name: 'Dogs' } )).toHaveAttribute('aria-disabled', 'true');

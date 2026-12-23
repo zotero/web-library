@@ -3,7 +3,7 @@ import fileSaver from 'file-saver';
 import { PDFWorker } from '../src/js/common/pdf-worker.js';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { getByRole, screen, queryByRole, waitFor, findByRole, findAllByRole } from '@testing-library/react';
+import { getByRole, getByTitle, screen, queryByRole, waitFor, findByRole, findAllByRole } from '@testing-library/react';
 import userEvent from '@testing-library/user-event'
 
 import { renderWithProviders } from './utils/render';
@@ -69,10 +69,10 @@ describe('Read-only', () => {
 		renderWithProviders(<MainZotero />, { preloadedState: state });
 		await waitForPosition();
 
-		const tree = screen.getByRole('navigation', { name: 'collection tree' });
+		const tree = screen.getByRole('navigation', { name: 'Libraries and Collections' });
 		const myLibraryTreeItem = getByRole(tree, 'treeitem', { name: 'My Library' });
 		const dogsTreeItem = getByRole(tree, 'treeitem', { name: 'Dogs' });
-		const expandButton = getByRole(dogsTreeItem, 'button', { name: 'Expand' });
+		const expandButton = getByTitle(dogsTreeItem, 'Expand');
 
 		expect(myLibraryTreeItem).toHaveAttribute('aria-level', '1');
 		expect(dogsTreeItem).toHaveAttribute('aria-level', '2');
@@ -86,7 +86,7 @@ describe('Read-only', () => {
 		expect(goldensTreeItem).toBeInTheDocument();
 		expect(goldensTreeItem).toHaveAttribute('aria-level', '3');
 
-		const collapseButton = getByRole(dogsTreeItem, 'button', { name: 'Collapse' });
+		const collapseButton = getByTitle(dogsTreeItem, 'Collapse');
 		await userEvent.click(collapseButton);
 		await waitForPosition();
 

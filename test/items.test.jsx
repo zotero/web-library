@@ -5,7 +5,7 @@
 import '@testing-library/jest-dom';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { fireEvent, getAllByRole, getByRole, getByText, screen, waitFor } from '@testing-library/react';
+import { fireEvent, getAllByRole, getByRole, getByText, getByTitle, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event'
 
 import { renderWithProviders } from './utils/render';
@@ -613,7 +613,7 @@ describe('Items', () => {
 		expect(getByRole(dialog, 'button', { name: 'Close Dialog' })).toBeInTheDocument();
 
 		const myLibraryNode = getByRole(dialog, 'treeitem', { name: 'My Library' });
-		await userEvent.click(getByRole(myLibraryNode, 'button', { name: 'Expand' }));
+		await userEvent.click(getByTitle(myLibraryNode, 'Expand'));
 
 		// "Dogs" collection is disabled because current item is already in it
 		expect(getByRole(dialog, 'treeitem',
@@ -813,7 +813,7 @@ describe('Items', () => {
 			})
 		);
 
-		const searchBox = screen.getByRole('searchbox', { name: 'Title, Creator, Year' });
+		const searchBox = screen.getByRole('searchbox', { name: 'Search Title, Creator, Year' });
 		await user.type(searchBox, 'pathfinding');
 
 		await waitFor(() => expect(searchBox).toHaveValue('pathfinding'));
@@ -847,7 +847,7 @@ describe('Items', () => {
 			})
 		);
 
-		await user.click(getByRole(screen.getByRole('treeitem', { name: 'Dogs' }), 'button', { name: 'Expand' }));
+		await user.click(getByTitle(screen.getByRole('treeitem', { name: 'Dogs' }), 'Expand'));
 		await user.click(screen.getByRole('treeitem', { name: 'Goldens' }));
 
 		await waitFor(() => expect(screen.getByText('5 items in this view')).toBeInTheDocument());

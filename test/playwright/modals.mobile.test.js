@@ -239,19 +239,19 @@ test.describe('Mobile Modals', () => {
 		await expect(pickerNav).toBeVisible();
 
 		// Step back from "All Items" to "Algorithms"
-		const algorithmsBreadcrumb = pickerNav.locator('.previous .truncate', { hasText: 'Algorithms' });
+		const algorithmsBreadcrumb = pickerNav.getByRole('button', { name: 'Algorithms' });
 		await expect(algorithmsBreadcrumb).toBeVisible();
 		await algorithmsBreadcrumb.tap();
 		await page.waitForTimeout(300);
 
 		// Step back from "Algorithms" to "My Library"
-		const myLibraryBreadcrumb = pickerNav.locator('.previous .truncate', { hasText: 'My Library' });
+		const myLibraryBreadcrumb = pickerNav.getByRole('button', { name: 'My Library' });
 		await expect(myLibraryBreadcrumb).toBeVisible();
 		await myLibraryBreadcrumb.tap();
 		await page.waitForTimeout(300);
 
 		// Step back from "My Library" to "Libraries" -- this triggered the crash
-		const librariesBreadcrumb = pickerNav.locator('.previous .truncate', { hasText: 'Libraries' });
+		const librariesBreadcrumb = pickerNav.getByRole('button', { name: 'Libraries' });
 		await expect(librariesBreadcrumb).toBeVisible();
 		await librariesBreadcrumb.tap();
 		await page.waitForTimeout(300);

@@ -552,7 +552,7 @@ test.describe('Desktop Interaction', () => {
 		await answerCollectionWrites(page);
 		const dogsNode = page.getByRole('treeitem', { name: 'Dogs' });
 
-		await dogsNode.getByRole('button', { name: 'Expand' }).click();
+		await dogsNode.getByTitle('Expand').click();
 		await expect(page.getByRole('treeitem', { name: 'Goldens' })).toBeVisible();
 
 		await dogsNode.getByRole('button', { name: 'More' }).click();
@@ -666,6 +666,34 @@ test.describe('Desktop Interaction', () => {
 
 		await page.keyboard.press('ArrowLeft');
 		await expect(page.getByRole('button', {name: 'Search Mode'})).toBeFocused();
+	});
+
+	test('Escape moves focus from an empty search field to the selected item', async ({ page, serverPort }) => {
+		server = await loadFixtureState('desktop-test-user-item-view', serverPort, page);
+		const searchBox = page.getByRole('searchbox', { name: 'Search Title, Creator, Year' });
+
+		await expect(searchBox).toBeFocused();
+		await searchBox.fill('"');
+		await page.keyboard.press('Escape');
+		await expect(searchBox).toBeFocused();
+
+		await searchBox.fill('');
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('row', { selected: true })).toBeFocused();
+	});
+
+	test('Clicking the twisty expands the collection and focuses its node', async ({ page, serverPort }) => {
+		server = await loadFixtureState('desktop-test-user-item-view', serverPort, page);
+		const dogsNode = page.getByRole('treeitem', { name: 'Dogs' });
+
+		// Screen readers get the state from the node instead
+		await expect(dogsNode.getByRole('button', { name: 'Expand' })).toHaveCount(0);
+		await dogsNode.getByTitle('Expand').click();
+		await expect(dogsNode).toHaveAttribute('aria-expanded', 'true');
+		await expect(dogsNode).toBeFocused();
+
+		await page.keyboard.press('ArrowDown');
+		await expect(page.getByRole('treeitem', { name: 'Border Collie' })).toBeFocused();
 	});
 
 	test('Navigate through the toolbar in trash view using keyboard', async ({ page, serverPort }) => {

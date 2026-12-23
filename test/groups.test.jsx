@@ -5,7 +5,7 @@
 import '@testing-library/jest-dom';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { getAllByRole, getByRole, screen, waitFor } from '@testing-library/react';
+import { getAllByRole, getByRole, getByTitle, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event'
 
 import { renderWithProviders } from './utils/render';
@@ -142,7 +142,7 @@ describe('Group libraries', () => {
 
 		const dialog = await screen.findByRole('dialog', { name: 'Select Collection' });
 		const librarySelectorNode = getByRole(dialog, 'treeitem', { name: 'Animals' });
-		await user.click(getByRole(librarySelectorNode, 'button', { name: 'Expand' }));
+		await user.click(getByTitle(librarySelectorNode, 'Expand'));
 		const collectionSelectorNode = getByRole(dialog, 'treeitem', { name: 'Dogs' });
 		await user.click(collectionSelectorNode);
 		await user.click(getByRole(dialog, 'button', { name: 'Add' }));

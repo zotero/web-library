@@ -39,10 +39,11 @@ describe('Basic UI', () => {
 		expect(screen.getByRole('navigation', { name: 'Site navigation' })).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: 'Zotero User', expanded: false })).toBeInTheDocument();
 
-		expect(screen.getByRole('searchbox', { name: 'Title, Creator, Year' })).toBeInTheDocument();
+		expect(screen.getByRole('searchbox', { name: 'Search Title, Creator, Year' })).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: 'Search Mode', expanded: false })).toBeInTheDocument();
 
-		expect(screen.getByRole('navigation', { name: 'collection tree' })).toBeInTheDocument();
+		const librariesAndCollections = screen.getByRole('navigation', { name: 'Libraries and Collections' });
+		expect(getByRole(librariesAndCollections, 'tree', { name: 'Collections' })).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: 'Collapse Tag Selector' })).toBeInTheDocument();
 		expect(screen.getByRole('navigation', { name: 'tag selector' })).toBeInTheDocument();
 		expect(screen.getByRole('searchbox', { name: 'Filter Tags' })).toBeInTheDocument();
@@ -72,7 +73,7 @@ describe('Basic UI', () => {
 		);
 
 		expect(screen.queryByRole('button', { name: 'Clear Search' })).not.toBeInTheDocument();
-		const searchBox = screen.getByRole('searchbox', { name: 'Title, Creator, Year' });
+		const searchBox = screen.getByRole('searchbox', { name: 'Search Title, Creator, Year' });
 
 		await user.type(searchBox, 'pathfinding');
 		await waitFor(() => expect(searchBox).toHaveValue('pathfinding'));

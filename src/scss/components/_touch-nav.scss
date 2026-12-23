@@ -50,6 +50,16 @@
 		display: flex;
 		align-items: center;
 		min-width: 0;
+
+		button {
+			display: block;
+			padding: 0;
+			border: 0;
+			color: inherit;
+			background: none;
+			appearance: none;
+			cursor: inherit;
+		}
 	}
 
 	.label,
@@ -122,6 +132,11 @@
 		.inner {
 			transform: translate3d(0, 0, 0);
 			cursor: pointer;
+		}
+
+		// Never truncated, see touch-nav.js. Keeps the focus outline of the button from being clipped.
+		.label {
+			overflow: visible;
 		}
 	}
 

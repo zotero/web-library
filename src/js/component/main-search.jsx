@@ -18,6 +18,10 @@ const MainSearch = props => {
 	const isAdvancedSearch = useSelector(state => state.current.isAdvancedSearch);
 	const ref = useRef(null);
 
+	const handleEscape = useCallback(() => {
+		document.querySelector('.items-table[tabIndex="0"]')?.focus();
+	}, []);
+
 	const handleSearch = useCallback(searchNavObject => {
 		dispatch(navigate((searchNavObject)));
 	}, [dispatch]);
@@ -50,6 +54,7 @@ const MainSearch = props => {
 
 	return <Search
 		isAdvancedSearch={ isAdvancedSearch }
+		onEscape={ handleEscape }
 		onResetQuery={ handleResetQuery }
 		onSearch={ handleSearch }
 		onToggleAdvancedSearch={ handleToggleAdvancedSearch }

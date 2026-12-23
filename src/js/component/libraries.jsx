@@ -436,7 +436,7 @@ const Libraries = forwardRef((props, ref) => {
 
 	return (
         <nav
-			aria-label="collection tree"
+			aria-label="Libraries and Collections"
 			className={cx('collection-tree', { 'picker-mode': pickerMode }) }
 			onFocus={ isTouchOrSmall ? noop : handleFocus }
 			onBlur={ isTouchOrSmall ? noop : handleBlur }
@@ -445,7 +445,7 @@ const Libraries = forwardRef((props, ref) => {
 			ref={ treeRef }
 		>
 			<div className={ `level-root ${isRootActive ? 'active' : ''}` }>
-				<div className="scroll-container-touch" role="tree">
+				<div className="scroll-container-touch" role="tree" aria-label="Collections">
 					<section role="presentation">
 						{ myLibraries.length > 0 && (
 							<div role="presentation" className={ cx('level', 'level-0') }>
