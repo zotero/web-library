@@ -210,8 +210,10 @@ const Library = () => {
 					)}
 				</div>
 				<ModalManager />
-				<Messages />
 			</div>
+			{/* Outside .library-container so messages stay exposed to screen
+				readers while react-modal marks the container aria-hidden */}
+			<Messages />
 			</DndProvider>
 			<ZoteroConnectorNotifier />
 			<TitleUpdater />
