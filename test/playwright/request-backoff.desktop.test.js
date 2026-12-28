@@ -1,7 +1,9 @@
 import { test, expect } from "../utils/playwright-fixtures.js";
-import { closeServer, generateTestItems, loadFixtureState, makeCustomHandler, makePaginatedHandler } from "../utils/fixed-state-server.js";
+import { closeServer, generateTestItems, loadFixtureState, makeCustomHandler, makeGate, makeGatedHandler, makePaginatedHandler } from "../utils/fixed-state-server.js";
+import { makeFailingItemsHandler, MAX_REQUESTS_WITH_FAILURES, MIN_REQUESTS_WITH_FAILURES, passTime, TIME_TO_RECOVER, TIME_WITH_FAILURES } from "../utils/request-backoff.js";
 
 const COLLECTION_KEY = 'CSB4KZUU';
+const TOP_ITEMS_PATH = '/api/users/1/items/top';
 const COLLECTION_ITEMS_PATH = `/api/users/1/collections/${COLLECTION_KEY}/items/top`;
 
 // Serves the first page (start=0) from a paginated item set and fails every subsequent page
@@ -95,5 +97,93 @@ test.describe('Request backoff', () => {
 			}
 		});
 		await expect(page.getByRole('row', { name: 'Backoff Item 000' })).toBeVisible();
+	});
+
+	test('A failing request for the first items is retried once per backoff delay', async ({ page, serverPort }) => {
+		const itemsHandler = makeFailingItemsHandler(TOP_ITEMS_PATH);
+		await page.clock.install();
+		server = await loadFixtureState('desktop-test-user-library-view', serverPort, page, [
+			itemsHandler,
+			makeCustomHandler('/api/', [], { totalResults: 0 }),
+		], {
+			patchState: state => {
+				delete state.libraries.u1.itemsTop;
+				return state;
+			}
+		});
+
+		await passTime(page, TIME_WITH_FAILURES);
+		expect(itemsHandler.getRequestCount()).toBeLessThanOrEqual(MAX_REQUESTS_WITH_FAILURES);
+		expect(itemsHandler.getRequestCount()).toBeGreaterThanOrEqual(MIN_REQUESTS_WITH_FAILURES);
+
+		itemsHandler.recover();
+		await passTime(page, TIME_TO_RECOVER);
+		await page.clock.resume();
+		await expect(page.getByRole('row', { name: 'Backoff Item 000' })).toBeVisible();
+	});
+
+	// The number of items in the collection is known, so the table renders rows straight away and these
+	// are requested by the infinite loader
+	test('A failing request for items in view is retried once per backoff delay', async ({ page, serverPort }) => {
+		const itemsHandler = makeFailingItemsHandler(COLLECTION_ITEMS_PATH);
+		await page.clock.install();
+		server = await loadFixtureState('desktop-test-user-library-view', serverPort, page, [
+			itemsHandler,
+			makeCustomHandler('/api/', [], { totalResults: 0 }),
+		]);
+
+		await page.getByRole('treeitem', { name: 'Algorithms' }).click();
+		await expect.poll(() => itemsHandler.getRequestCount()).toBe(1);
+
+		await passTime(page, TIME_WITH_FAILURES);
+		expect(itemsHandler.getRequestCount()).toBeLessThanOrEqual(MAX_REQUESTS_WITH_FAILURES);
+		expect(itemsHandler.getRequestCount()).toBeGreaterThanOrEqual(MIN_REQUESTS_WITH_FAILURES);
+
+		itemsHandler.recover();
+		await passTime(page, TIME_TO_RECOVER);
+		await page.clock.resume();
+		await expect(page.getByRole('row', { name: 'Backoff Item 000' })).toBeVisible();
+	});
+
+	test('Results of a search are requested once when an earlier search completes in the meantime', async ({ page, serverPort }) => {
+		const earlierGate = makeGate();
+		const laterGate = makeGate();
+		const isSearchFor = phrase => request => {
+			const url = new URL(request.url());
+			return url.pathname === TOP_ITEMS_PATH && url.searchParams.get('q') === phrase;
+		};
+		const makeSearchHandler = (phrase, gate) => {
+			const items = generateTestItems(3, { keyPrefix: phrase.toUpperCase(), titlePrefix: `Result for ${phrase}` });
+			const gated = makeGatedHandler(TOP_ITEMS_PATH, items, gate);
+			return (req, resp) => new URL(req.url, 'http://localhost').searchParams.get('q') === phrase && gated(req, resp);
+		};
+		server = await loadFixtureState('desktop-test-user-library-view', serverPort, page, [
+			makeCustomHandler(`${TOP_ITEMS_PATH}/tags`, []),
+			makeSearchHandler('alpha', earlierGate),
+			makeSearchHandler('beta', laterGate),
+			makeCustomHandler('/api/', [], { totalResults: 0 }),
+		]);
+		let laterRequestCount = 0;
+		page.on('request', request => {
+			if(isSearchFor('beta')(request)) {
+				laterRequestCount++;
+			}
+		});
+
+		const searchBox = page.getByRole('searchbox', { name: 'Title, Creator, Year' });
+		const earlierRequest = page.waitForRequest(isSearchFor('alpha'));
+		await searchBox.fill('alpha');
+		await earlierRequest;
+		const laterRequest = page.waitForRequest(isSearchFor('beta'));
+		await searchBox.fill('beta');
+		await laterRequest;
+
+		const earlierResponse = page.waitForResponse(response => isSearchFor('alpha')(response.request()));
+		earlierGate.release();
+		await (await earlierResponse).finished();
+		laterGate.release();
+
+		await expect(page.getByRole('row', { name: 'Result for beta 000' })).toBeVisible();
+		expect(laterRequestCount).toBe(1);
 	});
 });

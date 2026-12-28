@@ -1,4 +1,4 @@
-import { populateGroups, populateItemKeys, populateTags } from '../src/js/common/reducers';
+import { populateGroups, populateItemKeys, populateTags, updateFetchingState } from '../src/js/common/reducers';
 
 const receivePage = (start, limit, totalResults) => ({ queryOptions: { start, limit }, totalResults });
 
@@ -54,5 +54,26 @@ describe('populateGroups', () => {
 
 		expect(0 in state.groups).toBe(false);
 		expect(state.groups.slice(1)).toEqual([{ id: 2, name: 'Second' }, { id: 1, name: 'First, renamed' }]);
+	});
+});
+
+describe('updateFetchingState', () => {
+	const queryOptions = { start: 0, limit: 50 };
+
+	test('keeps fetching until every request for the same range has completed', () => {
+		let state = updateFetchingState({}, { type: 'REQUEST_TOP_ITEMS', queryOptions });
+		state = updateFetchingState(state, { type: 'REQUEST_TOP_ITEMS', queryOptions });
+
+		state = updateFetchingState(state, { type: 'ERROR_TOP_ITEMS', queryOptions });
+		expect(state).toEqual({ requests: [[0, 50]], isFetching: true });
+
+		state = updateFetchingState(state, { type: 'RECEIVE_TOP_ITEMS', queryOptions });
+		expect(state).toEqual({ requests: [], isFetching: false });
+	});
+
+	test('ignores a completed request it does not know about', () => {
+		const state = updateFetchingState({ requests: [[50, 100]] }, { type: 'RECEIVE_TOP_ITEMS', queryOptions });
+
+		expect(state).toEqual({ requests: [[50, 100]], isFetching: true });
 	});
 });

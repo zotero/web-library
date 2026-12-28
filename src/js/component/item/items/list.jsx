@@ -84,21 +84,12 @@ const ItemsList = memo(props => {
 	}, [dispatch, isFetching, hasChecked, scrollToRow, itemsSource, libraryKey, collectionKey, isTrash, isMyPublications, q, qmode, tags, pickerMode, sortByPreference, sortDirectionPreference]);
 
 	useEffect(() => {
-		if (errorCount > 0 && errorCount > prevErrorCount) {
-			const { startIndex, stopIndex } = lastRequest.current;
-			if (typeof (startIndex) === 'number' && typeof (stopIndex) === 'number') {
-				dispatch(fetchSource({ startIndex, stopIndex, itemsSource, libraryKey,
-					collectionKey, isTrash, isMyPublications, search: q, qmode, tags,
-					sortBy: sortByPreference, sortDirection: sortDirectionPreference })
-				);
-			}
-		}
 		if (errorCount > 3 && prevErrorCount === 3) {
 			dispatch(connectionIssues());
 		} else if (errorCount === 0 && prevErrorCount > 0) {
 			dispatch(connectionIssues(true));
 		}
-	}, [collectionKey, dispatch, errorCount, isMyPublications, isTrash, itemsSource, libraryKey, prevErrorCount, qmode, q, sortByPreference, sortDirectionPreference, tags]);
+	}, [dispatch, errorCount, prevErrorCount]);
 
 	useEffect(() => {
 		if ((typeof prevSortBy === 'undefined' && typeof prevSortDirection === 'undefined') || (prevSortBy === sortBy && prevSortDirection === sortDirection)) {

@@ -413,21 +413,12 @@ const ItemsTable = props => {
 	}, [handleKeyUp, handleWindowBlur]);
 
 	useEffect(() => {
-		if (errorCount > 0 && errorCount > prevErrorCount) {
-			const { startIndex, stopIndex } = lastRequest.current;
-			if (typeof (startIndex) === 'number' && typeof (stopIndex) === 'number') {
-				dispatch(fetchSource({ startIndex, stopIndex, itemsSource, libraryKey,
-					collectionKey, isTrash, isMyPublications, search: q, qmode, tags,
-					sortBy: sortByPreference, sortDirection: sortDirectionPreference })
-				);
-			}
-		}
 		if (errorCount > 3 && prevErrorCount === 3) {
 			dispatch(connectionIssues());
 		} else if (errorCount === 0 && prevErrorCount > 0) {
 			dispatch(connectionIssues(true));
 		}
-	}, [collectionKey, dispatch, errorCount, isMyPublications, isTrash, itemsSource, libraryKey, prevErrorCount, qmode, q, sortByPreference, sortDirectionPreference, tags]);
+	}, [dispatch, errorCount, prevErrorCount]);
 
 	// When a keyboard navigation lands on an unfetched item (sparse array hole),
 	// no selection is dispatched. Once the item loads, dispatch the navigation so
