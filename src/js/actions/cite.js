@@ -2,33 +2,15 @@ import { CiteprocWrapper, fetchAndParseIndependentStyle, formatBib, formatFallba
 import { BEGIN_FETCH_STYLE, COMPLETE_FETCH_STYLE, ERROR_FETCH_STYLE } from '../constants/actions';
 import { BIBLIOGRAPHY, COPY_CITATION } from '../constants/modals';
 import { getZotero } from 'web-common/zotero';
-import { requestSchedule } from './request';
+import { runWithRetries } from './request';
 import { toggleModal } from './triggers';
-import { cede } from '../utils';
 
 import localeData from '../../../data/locale-data.json';
 import { coreCitationStyles } from '../../../data/citation-styles-data.json';
 
 const supportedLocales = localeData.map(locale => locale.value);
 const defaultCitationStyle = coreCitationStyles.find(cs => cs.isDefault);
-const MAX_STYLE_FETCH_RETRIES = 3;
 let currentStyleRequest = null;
-
-const fetchStyleWithRetries = async (styleName, stylesBaseUrl, isSuperseded) => {
-	for (let attempt = 0; ; attempt++) {
-		try {
-			return await fetchAndParseIndependentStyle(styleName, stylesBaseUrl);
-		} catch (error) {
-			if (attempt >= MAX_STYLE_FETCH_RETRIES) {
-				throw error;
-			}
-			await cede(requestSchedule[Math.min(attempt, requestSchedule.length - 1)] * 1000);
-			if (isSuperseded()) {
-				throw error;
-			}
-		}
-	}
-};
 
 // The style's locale has to be forced: for a dependent style, the XML passed to citeproc-js is its
 // parent's, which knows nothing about the dependent style's locale
@@ -60,7 +42,9 @@ const fetchStyle = async (dispatch, getState, styleName, { isFallback = false } 
 	});
 
 	try {
-		const { styleXml, parentStyleXml, styleProps } = await fetchStyleWithRetries(styleName, stylesBaseUrl, isSuperseded);
+		const { styleXml, parentStyleXml, styleProps } = await runWithRetries(
+			() => fetchAndParseIndependentStyle(styleName, stylesBaseUrl), { shouldContinue: () => !isSuperseded() }
+		);
 		if (isSuperseded()) {
 			return;
 		}

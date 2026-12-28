@@ -9,10 +9,10 @@ import { Spinner } from 'web-common/components';
 import { useFloating, flip, shift } from '@floating-ui/react-dom';
 
 import { annotationItemToJSON } from '../common/annotations';
-import { ERROR_PROCESSING_ANNOTATIONS } from '../constants/actions';
+import { ERROR_FETCH_ATTACHMENT_FILE, ERROR_PROCESSING_ANNOTATIONS } from '../constants/actions';
 import {
-	deleteItems, deleteLibrarySettings, fetchChildItems, fetchItemDetails, fetchLibrarySettings, navigate, patchAttachment,
-	postAnnotationsFromReader, preferenceChange, tryGetAttachmentURL, updateLibrarySettings, uploadAttachment
+	deleteItems, deleteLibrarySettings, fetchChildItems, fetchItemDetails, fetchLibrarySettings, getAttachmentUrl, navigate,
+	patchAttachment, postAnnotationsFromReader, preferenceChange, runWithRetries, updateLibrarySettings, uploadAttachment
 } from '../actions';
 import { PDFWorker } from '../common/pdf-worker';
 import { getItemViewState, updateItemViewState } from '../common/viewstate'
@@ -112,7 +112,7 @@ const readerReducer = (state, action) => {
 		case 'COMPLETE_FETCH_DATA':
 			return { ...state, dataState: READY, data: action.data };
 		case 'ERROR_FETCH_DATA':
-			return { ...state, dataState: NOT_READY, error: action.error };
+			return { ...state, dataState: ERROR, error: action.error };
 		case 'BEGIN_READ_VIEWSTATE':
 			return { ...state, viewStateStatus: RUNNING }
 		case 'COMPLETE_READ_VIEWSTATE':
@@ -153,6 +153,7 @@ const Reader = () => {
 	const reader = useRef(null);
 	const editedAnnotations = useRef(new Set());
 	const pendingViewState = useRef(null);
+	const isMounted = useRef(true);
 	const userLibraryKey = useSelector(state => state.current.userLibraryKey);
 	const libraryKey = useSelector(state => state.current.libraryKey);
 	const attachmentKey = useSelector(state => {
@@ -170,9 +171,7 @@ const Reader = () => {
 	const customThemes = useSelector(state => state.libraries[userLibraryKey]?.settings?.entries?.readerCustomThemes?.value);
 	const isFetchingCustomThemes = useSelector(state => state.libraries[userLibraryKey]?.settings?.entries?.readerCustomThemes?.isFetching ?? false);
 	const attachmentItem = useSelector(state => state.libraries[libraryKey]?.items[attachmentKey]);
-	const isFetchingUrl = useSelector(state => state.libraries[libraryKey]?.attachmentsUrl[attachmentKey]?.isFetching ?? false);
 	const url = useSelector(state => state.libraries[libraryKey]?.attachmentsUrl[attachmentKey]?.url);
-	const timestamp = useSelector(state => state.libraries[libraryKey]?.attachmentsUrl[attachmentKey]?.timestamp ?? 0);
 	const allItems = useSelector(state => state.libraries[libraryKey]?.items);
 	const prevAttachmentItem = usePrevious(attachmentItem);
 	const currentUserID = useSelector(state => state.config.userId);
@@ -221,7 +220,6 @@ const Reader = () => {
 	const { isFetching, isFetched, pointer, keys } = useItemsState(
 		['libraries', libraryKey, 'itemsByParent', attachmentKey]
 	);
-	const urlIsFresh = !!(url && (Date.now() - timestamp) < 60000);
 
 	const annotations = (isFetched && keys ? keys : [])
 		.map(childItemKey => allItems[childItemKey])
@@ -407,6 +405,28 @@ const Reader = () => {
 		}
 	}, [dispatch, pageIndexSettingKey, userLibraryKey]);
 
+	// Fetch attachment binary data. URLs are short-lived so every retry requests a new one.
+	const fetchData = useCallback(async () => {
+		dispatchState({ type: 'BEGIN_FETCH_DATA' });
+		try {
+			const data = await runWithRetries(async attempt => {
+				const fileUrl = await dispatch(getAttachmentUrl(attachmentKey, attempt > 0, libraryKey, { silent: true }));
+				const response = await fetch(fileUrl);
+				if (!response.ok) {
+					throw new Error(`File download failed with status ${response.status}`);
+				}
+				return await response.arrayBuffer();
+			}, { shouldContinue: () => isMounted.current });
+			dispatchState({ type: 'COMPLETE_FETCH_DATA', data });
+		} catch (error) {
+			if (!isMounted.current) {
+				return;
+			}
+			dispatchState({ type: 'ERROR_FETCH_DATA', error });
+			dispatch({ type: ERROR_FETCH_ATTACHMENT_FILE, error });
+		}
+	}, [attachmentKey, dispatch, libraryKey]);
+
 	const updateCustomThemes = useCallback(async () => {
 		const themes = state.nextCustomThemes;
 		dispatchState({ type: 'SAVING_CUSTOM_THEMES' });
@@ -515,27 +535,18 @@ const Reader = () => {
 		}
 	}, [attachmentKey, dispatch, isFetched, isFetching, pointer, state.isRouteConfirmed]);
 
-	// Fetch attachment URL
 	useEffect(() => {
-		if (state.isRouteConfirmed && !urlIsFresh && !isFetchingUrl) {
-			dispatch(tryGetAttachmentURL(attachmentKey));
-		}
-	}, [attachmentKey, attachmentItem, dispatch, isFetchingUrl, prevAttachmentItem, urlIsFresh, state.isRouteConfirmed]);
+		isMounted.current = true;
+		return () => {
+			isMounted.current = false;
+		};
+	}, []);
 
-	// Fetch attachment binary data
 	useEffect(() => {
-		if (urlIsFresh && state.dataState === NOT_READY) {
-			(async () => {
-				dispatchState({ type: 'BEGIN_FETCH_DATA' });
-				try {
-					const data = await (await fetch(url)).arrayBuffer();
-					dispatchState({ type: 'COMPLETE_FETCH_DATA', data });
-				} catch (e) {
-					dispatchState({ type: 'ERROR_FETCH_DATA', error: e });
-				}
-			})();
+		if (state.isRouteConfirmed && state.dataState === NOT_READY) {
+			fetchData();
 		}
-	}, [state.dataState, url, urlIsFresh]);
+	}, [fetchData, state.dataState, state.isRouteConfirmed]);
 
 	// import external annotations
 	useEffect(() => {
@@ -671,7 +682,7 @@ const Reader = () => {
               </PopupPortal>
             )}
           </>
-        ) : (
+        ) : state.dataState !== ERROR && (
           <div className="spinner-wrapper">
             <Spinner />
           </div>

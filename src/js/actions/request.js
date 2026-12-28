@@ -1,5 +1,5 @@
 
-import { get } from '../utils';
+import { cede, get } from '../utils';
 import { getLSItem, removeLSItem, setLSItem } from '../common/local-storage';
 import { ABORT_REQUEST, CONNECTION_ISSUES } from '../constants/actions';
 
@@ -108,6 +108,25 @@ const requestWithBackoff = (request, { id, type, payload }) => {
 	}
 }
 
+// Calls `request` with the attempt number, starting from 0, and, if it fails, repeats it up to
+// `maxRetries` times, waiting between attempts as per the request schedule. Throws the last error once
+// out of retries or if `shouldContinue` returns false.
+const runWithRetries = async (request, { maxRetries = 3, shouldContinue = () => true } = {}) => {
+	for(let attempt = 0; ; attempt++) {
+		try {
+			return await request(attempt);
+		} catch(error) {
+			if(attempt >= maxRetries) {
+				throw error;
+			}
+			await cede(requestSchedule[Math.min(attempt, requestSchedule.length - 1)] * 1000);
+			if(!shouldContinue()) {
+				throw error;
+			}
+		}
+	}
+}
+
 const connectionIssues = (resolved = false) => {
 	if(resolved) {
 		return { type: CONNECTION_ISSUES, resolved };
@@ -211,4 +230,4 @@ const requestWithCache = async (dispatch, request, { id, type, payload }) => {
 }
 
 export { abortAllRequests, abortRequest, apiCheckCache, apiResetCache, connectionIssues,
-	requestSchedule, requestTracker, requestWithBackoff, requestWithCache, requestWithCacheAndBackoff };
+	requestSchedule, requestTracker, requestWithBackoff, requestWithCache, requestWithCacheAndBackoff, runWithRetries };

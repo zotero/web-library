@@ -249,7 +249,7 @@ const sortItemsSecondary = (sortBy, sortDirection) => {
 	}
 };
 
-const getAttachmentUrl = (itemKey, forceFresh = false, libraryKey = null) => {
+const getAttachmentUrl = (itemKey, forceFresh = false, libraryKey = null, { silent = false } = {}) => {
 	return async (dispatch, getState) => {
 		const state = getState();
 		libraryKey = libraryKey ?? state.current.libraryKey;
@@ -287,7 +287,7 @@ const getAttachmentUrl = (itemKey, forceFresh = false, libraryKey = null) => {
 		} catch(error) {
 			dispatch({
 				type: ERROR_ATTACHMENT_URL,
-				libraryKey, itemKey, forceFresh, error,
+				libraryKey, itemKey, forceFresh, silent, error,
 			});
 
 			throw error;
