@@ -19,8 +19,9 @@ const PAGESIZE = 100;
 
 const TagDotMenu = memo(({onDotMenuToggle, onToggleTagManager, hasColor, isDotMenuOpen, tagName}) => {
 	const dispatch = useDispatch()
-	const tagColorsLength = useSelector(state => state.libraries?.[state.current.libraryKey]?.tagColors?.value?.length ?? 0);
+	const tagColors = useSelector(state => state.libraries?.[state.current.libraryKey]?.tagColors?.value);
 	const currentlySelectedTags = useSelector(state => state.current.tags);
+	const canAssignColor = !!tagColors && (hasColor || tagColors.length < maxColoredTags);
 
 	const handleRemoveColorClick = useCallback(() => {
 		dispatch(removeTagColor(tagName));
@@ -56,7 +57,7 @@ const TagDotMenu = memo(({onDotMenuToggle, onToggleTagManager, hasColor, isDotMe
 			</DropdownToggle>
 			<DropdownMenu>
 				<DropdownItem
-					disabled={!hasColor && tagColorsLength >= maxColoredTags}
+					disabled={!canAssignColor}
 					onClick={handleAssignColorClick}
 				>
 					Assign Color

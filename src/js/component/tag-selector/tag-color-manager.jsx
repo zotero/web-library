@@ -11,6 +11,8 @@ import { maxColoredTags } from '../../constants/constants';
 
 const colors = ['#FF6666', '#FF8C19', '#999999', '#5FB236', '#009980', '#2EA8E5', '#576DD9', '#A28AE5', '#A6507B' ];
 
+const noTagColors = [];
+
 const pickAvailableTagColor = ((colors, tagColorsData) => {
 	const tagColors = tagColorsData.map(tgc => tgc.color);
 	return colors.find(c => !tagColors.includes(c)) || colors[0];
@@ -21,7 +23,7 @@ const TagColorManager = forwardRef(({ onToggleTagManager, tag }, outerRef) => {
 	const innerRef = useRef(null);
 	const id = useId();
 	const positionLabelId = useId();
-	const { value: tagColors } = useSelector(state => state.libraries[state.current.libraryKey].tagColors)
+	const tagColors = useSelector(state => state.libraries[state.current.libraryKey]?.tagColors?.value) ?? noTagColors;
 	const { receiveFocus, receiveBlur } = useFocusManager(innerRef);
 
 	const indexInTagColors = tagColors.findIndex(tc => tag === tc.name);

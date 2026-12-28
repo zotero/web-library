@@ -416,4 +416,60 @@ test.describe('Desktop Tag Colors', () => {
 		await expect.poll(() => isWriteAttempted).toBe(true);
 		await expect(page.getByText('The library was modified remotely and has been reloaded to show current data.')).toBeVisible();
 	});
+
+	test('A tag color can only be assigned once tag colors of the library are loaded', async ({ page, serverPort }) => {
+		const gate = makeGate();
+		server = await loadFixtureState('desktop-test-user-library-view', serverPort, page, [
+			makeGatedHandler('/api/groups/5119976/settings/tagColors', { value: [{ name: 'cute', color: '#A28AE5' }], version: 1 }, gate),
+			makeCustomHandler('/api/groups/5119976/tags', testUserManageTags, { totalResults: testUserManageTags.length }),
+			makeCustomHandler('/api/', [], { totalResults: 0 }),
+		]);
+
+		await page.getByRole('treeitem', { name: 'Animals' }).click();
+		await page.getByRole('button', { name: 'Tag Selector Options' }).click();
+		await page.getByRole('menuitem', { name: 'Manage Tags' }).click();
+		const modal = page.getByRole('dialog', { name: 'Manage Tags' });
+		await modal.getByRole('listitem', { name: 'to read' }).getByRole('button', { name: 'More' }).click();
+		const assignColor = page.getByRole('menuitem', { name: 'Assign Color' });
+		await expect(assignColor).toBeDisabled();
+
+		gate.release();
+		await expect(assignColor).toBeEnabled();
+		await assignColor.click();
+		await expect(modal.getByRole('button', { name: 'Set Color' })).toBeVisible();
+		await expect(modal.getByText('by pressing the 2 key')).toBeVisible(); // the first position is taken by "cute"
+	});
+
+	test('Tag color manager stays open when the library is reloaded after a conflict', async ({ page, serverPort }) => {
+		const gate = makeGate();
+		const rejectTagColorsWrite = (req, resp) => {
+			if (new URL(req.url, 'http://localhost').pathname !== '/api/users/1/settings/tagColors' || req.method !== 'PUT') {
+				return false;
+			}
+			gate.ready.then(() => {
+				resp.statusCode = 412;
+				resp.setHeader('Last-Modified-Version', '1000001');
+				resp.end();
+			});
+			return true;
+		};
+		server = await loadFixtureState('desktop-test-user-item-view', serverPort, page, [
+			rejectTagColorsWrite,
+			makeCustomHandler('/api/users/1/tags', testUserManageTags, { totalResults: testUserManageTags.length }),
+			makeCustomHandler('/api/', [], { totalResults: 0 }),
+		]);
+
+		await page.getByRole('button', { name: 'Tag Selector Options' }).click();
+		await page.getByRole('menuitem', { name: 'Manage Tags' }).click();
+		const modal = page.getByRole('dialog', { name: 'Manage Tags' });
+		await modal.getByRole('listitem', { name: 'to read' }).getByRole('button', { name: 'More' }).click();
+		await page.getByRole('menuitem', { name: 'Remove Color' }).click();
+		await modal.getByRole('listitem', { name: 'cute' }).getByRole('button', { name: 'More' }).click();
+		await page.getByRole('menuitem', { name: 'Assign Color' }).click();
+		await expect(modal.getByRole('button', { name: 'Set Color' })).toBeVisible();
+
+		gate.release();
+		await expect(page.getByText('The library was modified remotely and has been reloaded to show current data.')).toBeVisible();
+		await expect(modal.getByRole('button', { name: 'Set Color' })).toBeVisible();
+	});
 });
