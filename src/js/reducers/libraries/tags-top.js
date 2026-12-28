@@ -8,7 +8,7 @@ import { DROP_COLORED_TAGS_IN_TOP_ITEMS, DROP_TAGS_IN_TOP_ITEMS, ERROR_COLORED_T
 	RECEIVE_UPDATE_ITEM, REQUEST_COLORED_TAGS_IN_TOP_ITEMS, REQUEST_TAGS_IN_TOP_ITEMS,
 	RECEIVE_LIBRARY_SETTINGS, RECEIVE_UPDATE_LIBRARY_SETTINGS, RECEIVE_DELETE_LIBRARY_SETTINGS, }
 	from '../../constants/actions';
-import { detectIfItemsChanged, filterTags, populateTags, updateFetchingState } from '../../common/reducers';
+import { detectIfItemsChanged, filterTags, receiveTags, updateColoredTags, updateFetchingState } from '../../common/reducers';
 
 const tagsTop = (state = {}, action, { items } = {}) => {
 	switch(action.type) {
@@ -20,8 +20,7 @@ const tagsTop = (state = {}, action, { items } = {}) => {
 		case RECEIVE_TAGS_IN_TOP_ITEMS:
 			return {
 				...state,
-				...populateTags(state, action.tags, action),
-				...updateFetchingState(state, action),
+				...receiveTags(state, action),
 			};
 		case DROP_TAGS_IN_TOP_ITEMS:
 		case ERROR_TAGS_IN_TOP_ITEMS:
@@ -32,19 +31,18 @@ const tagsTop = (state = {}, action, { items } = {}) => {
 		case REQUEST_COLORED_TAGS_IN_TOP_ITEMS:
 			return {
 				...state,
-				isFetchingColoredTags: true,
+				...updateColoredTags(state, action),
 			}
 		case RECEIVE_COLORED_TAGS_IN_TOP_ITEMS:
 			return {
 				...state,
-				coloredTags: action.tags.map(t => t.tag),
-				isFetchingColoredTags: false,
+				...updateColoredTags(state, action),
 			}
 		case ERROR_COLORED_TAGS_IN_TOP_ITEMS:
 		case DROP_COLORED_TAGS_IN_TOP_ITEMS:
 			return {
 				...state,
-				isFetchingColoredTags: false,
+				...updateColoredTags(state, action),
 			}
 		case RECEIVE_CREATE_ITEM:
 			return 'tags' in action.item && action.item.tags.length > 0 ?

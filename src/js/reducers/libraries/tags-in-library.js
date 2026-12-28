@@ -6,7 +6,7 @@ import { DROP_TAGS_IN_LIBRARY, ERROR_TAGS_IN_LIBRARY, RECEIVE_ADD_TAGS_TO_ITEMS,
 	RECEIVE_TAGS_IN_LIBRARY, RECEIVE_UPDATE_ITEM, REQUEST_TAGS_IN_LIBRARY,
 	RECEIVE_UPDATE_LIBRARY_SETTINGS, RECEIVE_DELETE_LIBRARY_SETTINGS } from
 	'../../constants/actions';
-import { detectIfItemsChanged, filterTags, populateTags, updateFetchingState } from '../../common/reducers';
+import { detectIfItemsChanged, filterTags, receiveTags, updateFetchingState } from '../../common/reducers';
 
 const tagsInLibrary = (state = {}, action, { items } = {}) => {
 	switch(action.type) {
@@ -18,8 +18,7 @@ const tagsInLibrary = (state = {}, action, { items } = {}) => {
 		case RECEIVE_TAGS_IN_LIBRARY:
 			return {
 				...state,
-				...populateTags(state, action.tags, action),
-				...updateFetchingState(state, action),
+				...receiveTags(state, action),
 			};
 		case DROP_TAGS_IN_LIBRARY:
 		case ERROR_TAGS_IN_LIBRARY:

@@ -214,4 +214,34 @@ test.describe('Request backoff', () => {
 		await page.clock.resume();
 		await expect(page.getByRole('row', { name: 'Backoff Item 000' })).toBeVisible();
 	});
+
+	test('Failing requests for tags do not multiply with every search', async ({ page, serverPort }) => {
+		const phrases = ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta'];
+		const isColoredTagsRequest = req => new URL(req.url, 'http://localhost').searchParams.has('tag');
+		const tagsHandler = makeFailingItemsHandler(`${TOP_ITEMS_PATH}/tags`);
+		const coloredTagsHandler = makeFailingItemsHandler(`${TOP_ITEMS_PATH}/tags`);
+		await page.clock.install();
+		server = await loadFixtureState('desktop-test-user-library-view', serverPort, page, [
+			(req, resp) => (isColoredTagsRequest(req) ? coloredTagsHandler : tagsHandler)(req, resp),
+			makeCustomHandler('/api/', [], { totalResults: 0 }),
+		]);
+
+		const searchBox = page.getByRole('searchbox', { name: 'Title, Creator, Year' });
+		for (const phrase of phrases) {
+			const request = page.waitForRequest(isSearchFor(phrase));
+			await searchBox.fill(phrase);
+			await request;
+		}
+
+		// every search is requested at least once, only the current one is retried afterwards
+		await passTime(page, 45);
+		const getCounts = () => [tagsHandler, coloredTagsHandler].map(handler => handler.getRequestCount());
+		const initialCounts = getCounts();
+		// longer than the longest delay, which is a minute
+		await passTime(page, 65);
+		for (const [index, count] of getCounts().entries()) {
+			expect(count - initialCounts[index]).toBeGreaterThanOrEqual(1);
+			expect(count - initialCounts[index]).toBeLessThan(phrases.length);
+		}
+	});
 });

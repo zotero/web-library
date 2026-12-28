@@ -1,5 +1,5 @@
 import { test, expect } from '../utils/playwright-fixtures.js';
-import { closeServer, getServer, generateTestItems, generateTestTags, loadFixtureState, makeCustomHandler, makeGate, makePaginatedHandler } from '../utils/fixed-state-server.js';
+import { closeServer, getServer, generateTestItems, generateTestTags, loadFixtureState, makeCustomHandler, makeGate, makeGatedHandler, makePaginatedHandler } from '../utils/fixed-state-server.js';
 import { getPatchedState, getStateWithout } from '../utils/state.js';
 import { waitForLoad } from '../utils/common.js';
 import testUserManageTags from '../fixtures/response/test-user-manage-tags.json' with { type: 'json' };
@@ -123,6 +123,60 @@ test.describe('Desktop Tag Selector -- pre-selected tags shown first', () => {
 		await expect(mainList.getByRole('button', { name: 'Tag 000', exact: true })).toBeFocused();
 		await page.keyboard.press('ArrowUp');
 		await expect(selectedTag).toBeFocused();
+	});
+});
+
+test.describe('Desktop Tag Selector -- tags of a search', () => {
+	let server;
+
+	test.afterEach(async () => {
+		await closeServer(server);
+	});
+
+	test('A late response to an earlier search does not replace tags of the current search', async ({ page, serverPort }) => {
+		const TAGS_PATH = '/api/users/1/items/top/tags';
+		const earlierGate = makeGate();
+		// a request for colored tags lists them in the `tag` parameter
+		const makeSearchHandler = (phrase, coloredTag, gate) => {
+			const [tagsHandler, coloredTagsHandler] = [
+				generateTestTags(3, { prefix: `Tag for ${phrase}` }),
+				[{ tag: coloredTag, meta: { type: 0, numItems: 1 } }]
+			].map(tags => gate ? makeGatedHandler(TAGS_PATH, tags, gate) : makeCustomHandler(TAGS_PATH, tags));
+			return (req, resp) => {
+				const { searchParams } = new URL(req.url, 'http://localhost');
+				return searchParams.get('itemQ') === phrase &&
+					(searchParams.has('tag') ? coloredTagsHandler : tagsHandler)(req, resp);
+			};
+		};
+		const isTagsRequest = (phrase, isColored) => request => {
+			const url = new URL(request.url());
+			return url.pathname === TAGS_PATH && url.searchParams.get('itemQ') === phrase && url.searchParams.has('tag') === isColored;
+		};
+		server = await loadFixtureState('desktop-test-user-library-view', serverPort, page, [
+			makeSearchHandler('alpha', 'cute', earlierGate),
+			makeSearchHandler('beta', 'to read'),
+			makeCustomHandler('/api/', [], { totalResults: 0 }),
+		]);
+
+		const searchBox = page.getByRole('searchbox', { name: 'Title, Creator, Year' });
+		const tags = page.locator('.tag-selector .tag:not(.colored)');
+		const enabledColoredTags = page.locator('.tag-selector .tag.colored:not(.disabled)');
+		const earlierResponses = Promise.all([true, false].map(isColored =>
+			page.waitForResponse(response => isTagsRequest('alpha', isColored)(response.request()))
+		));
+		const earlierRequests = Promise.all([true, false].map(isColored => page.waitForRequest(isTagsRequest('alpha', isColored))));
+		await searchBox.fill('alpha');
+		await earlierRequests;
+
+		await searchBox.fill('beta');
+		await expect(tags).toHaveText(['Tag for beta 000', 'Tag for beta 001', 'Tag for beta 002']);
+		await expect(enabledColoredTags).toHaveText(['to read']);
+
+		earlierGate.release();
+		await Promise.all((await earlierResponses).map(response => response.finished()));
+		await page.waitForTimeout(250);
+		await expect(tags).toHaveText(['Tag for beta 000', 'Tag for beta 001', 'Tag for beta 002']);
+		await expect(enabledColoredTags).toHaveText(['to read']);
 	});
 });
 

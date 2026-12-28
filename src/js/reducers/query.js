@@ -14,7 +14,7 @@ LOCATION_CHANGE } from '../constants/actions.js';
 
 import { getParamsFromPath } from '../common/state';
 import { getQueryFromParams } from '../common/navigation';
-import { filterItemKeys, filterTags, populateTags, populateItemKeys, sortItemKeysOrClear, updateFetchingState } from '../common/reducers';
+import { filterItemKeys, filterTags, populateItemKeys, receiveTags, sortItemKeysOrClear, updateColoredTags, updateFetchingState } from '../common/reducers';
 
 const isMatchingQuery = (action, state) => {
 	const { q = '', qmode, tag = [] } = action.queryOptions;
@@ -85,8 +85,7 @@ const query = (state = defaultState, action, entireState) => {
 				...state,
 				tags: {
 					...state.tags,
-					...populateTags(state.tags, action.tags, action),
-					...updateFetchingState(state.tags, action),
+					...receiveTags(state.tags, action),
 				}
 			};
 		case ERROR_TAGS_IN_ITEMS_BY_QUERY:
@@ -103,7 +102,7 @@ const query = (state = defaultState, action, entireState) => {
 				...state,
 				tags: {
 					...state.tags,
-					isFetchingColoredTags: true,
+					...updateColoredTags(state.tags, action),
 				}
 			};
 		case RECEIVE_COLORED_TAGS_IN_ITEMS_BY_QUERY:
@@ -111,8 +110,7 @@ const query = (state = defaultState, action, entireState) => {
 				...state,
 				tags: {
 					...state.tags,
-					coloredTags: action.tags.map(t => t.tag),
-					isFetchingColoredTags: false,
+					...updateColoredTags(state.tags, action),
 				}
 			};
 		case ERROR_COLORED_TAGS_IN_ITEMS_BY_QUERY:
@@ -121,7 +119,7 @@ const query = (state = defaultState, action, entireState) => {
 				...state,
 				tags: {
 					...state.tags,
-					isFetchingColoredTags: false,
+					...updateColoredTags(state.tags, action),
 				}
 			};
 		case RECEIVE_UPDATE_ITEM:

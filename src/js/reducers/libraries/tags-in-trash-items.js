@@ -9,7 +9,7 @@ import { DROP_COLORED_TAGS_IN_TRASH_ITEMS, DROP_TAGS_IN_TRASH_ITEMS,
 	RECEIVE_RECOVER_ITEMS_TRASH, RECEIVE_TAGS_IN_TRASH_ITEMS, RECEIVE_UPDATE_ITEM,
 	RECEIVE_UPDATE_LIBRARY_SETTINGS, REQUEST_COLORED_TAGS_IN_TRASH_ITEMS,
 	REQUEST_TAGS_IN_TRASH_ITEMS, RECEIVE_DELETE_LIBRARY_SETTINGS } from '../../constants/actions';
-import { detectIfItemsChanged, filterTags, populateTags, updateFetchingState } from '../../common/reducers';
+import { detectIfItemsChanged, filterTags, receiveTags, updateColoredTags, updateFetchingState } from '../../common/reducers';
 
 const tagsInTrashItems = (state = {}, action, { items } = {}) => {
 	switch(action.type) {
@@ -21,8 +21,7 @@ const tagsInTrashItems = (state = {}, action, { items } = {}) => {
 		case RECEIVE_TAGS_IN_TRASH_ITEMS:
 			return {
 				...state,
-				...populateTags(state, action.tags, action),
-				...updateFetchingState(state, action),
+				...receiveTags(state, action),
 			}
 		case ERROR_TAGS_IN_TRASH_ITEMS:
 		case DROP_TAGS_IN_TRASH_ITEMS:
@@ -33,19 +32,18 @@ const tagsInTrashItems = (state = {}, action, { items } = {}) => {
 		case REQUEST_COLORED_TAGS_IN_TRASH_ITEMS:
 			return {
 				...state,
-				isFetchingColoredTags: true,
+				...updateColoredTags(state, action),
 			}
 		case RECEIVE_COLORED_TAGS_IN_TRASH_ITEMS:
 			return {
 				...state,
-				coloredTags: action.tags.map(t => t.tag),
-				isFetchingColoredTags: false,
+				...updateColoredTags(state, action),
 			}
 		case ERROR_COLORED_TAGS_IN_TRASH_ITEMS:
 		case DROP_COLORED_TAGS_IN_TRASH_ITEMS:
 			return {
 				...state,
-				isFetchingColoredTags: false,
+				...updateColoredTags(state, action),
 			}
 		case RECEIVE_DELETE_ITEMS:
 		case RECEIVE_MOVE_ITEMS_TRASH:

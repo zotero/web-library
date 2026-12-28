@@ -224,6 +224,31 @@ const updateFetchingState = ({ requests: prevRequests = [] } = {}, action) => {
 	};
 }
 
+// Tags are reset when e.g. a new search starts, a response to a request made before that is outdated
+const receiveTags = (state = {}, action) => {
+	if(!state.requests?.some(r => r[2] === action.id)) {
+		return {};
+	}
+	return {
+		...populateTags(state, action.tags, action),
+		...updateFetchingState(state, action),
+	};
+}
+
+// Only the latest request for colored tags counts, outcome of any earlier one is ignored
+const updateColoredTags = (state = {}, action) => {
+	if(action.type.startsWith('REQUEST')) {
+		return { isFetchingColoredTags: true, coloredTagsRequestId: action.id };
+	}
+	if(state.coloredTagsRequestId !== action.id) {
+		return {};
+	}
+	return {
+		isFetchingColoredTags: false,
+		...(action.type.startsWith('RECEIVE') ? { coloredTags: action.tags.map(t => t.tag) } : {}),
+	};
+}
+
 const sortItemKeysOrClear = (mappings, state, items, sortBy, sortDirection) => {
 	var isCompleteSet = 'totalResults' in state &&
 		'keys' in state &&
@@ -337,6 +362,8 @@ export {
 	populateGroups,
 	populateItemKeys,
 	populateTags,
+	receiveTags,
 	sortItemKeysOrClear,
+	updateColoredTags,
 	updateFetchingState,
 };

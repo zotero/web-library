@@ -9,7 +9,7 @@ import { DROP_COLORED_TAGS_IN_COLLECTION, DROP_TAGS_IN_COLLECTION, ERROR_COLORED
 	REQUEST_COLORED_TAGS_IN_COLLECTION, REQUEST_TAGS_IN_COLLECTION, RECEIVE_DELETE_LIBRARY_SETTINGS
 } from '../../constants/actions';
 import { get } from '../../utils';
-import { detectItemsChanged, filterTags, populateTags, updateFetchingState } from '../../common/reducers';
+import { detectItemsChanged, filterTags, receiveTags, updateColoredTags, updateFetchingState } from '../../common/reducers';
 
 
 const getResetTagCollections = (action, isCreateItems = false, items) => {
@@ -56,8 +56,7 @@ const tags = (state = {}, action, { items } = {}) => {
 				...state,
 				[action.collectionKey]: {
 					...(state[action.collectionKey] || {}),
-					...populateTags(state[action.collectionKey], action.tags, action),
-					...updateFetchingState(state[action.collectionKey], action),
+					...receiveTags(state[action.collectionKey], action),
 				}
 			}
 		case ERROR_TAGS_IN_COLLECTION:
@@ -74,7 +73,7 @@ const tags = (state = {}, action, { items } = {}) => {
 				...state,
 				[action.collectionKey]: {
 					...state[action.collectionKey],
-					isFetchingColoredTags: true,
+					...updateColoredTags(state[action.collectionKey], action),
 				}
 			}
 		case RECEIVE_COLORED_TAGS_IN_COLLECTION:
@@ -82,8 +81,7 @@ const tags = (state = {}, action, { items } = {}) => {
 				...state,
 				[action.collectionKey]: {
 					...state[action.collectionKey],
-					coloredTags: action.tags.map(t => t.tag),
-					isFetchingColoredTags: false,
+					...updateColoredTags(state[action.collectionKey], action),
 				}
 			}
 		case ERROR_COLORED_TAGS_IN_COLLECTION:
@@ -92,7 +90,7 @@ const tags = (state = {}, action, { items } = {}) => {
 				...state,
 				[action.collectionKey]: {
 					...state[action.collectionKey],
-					isFetchingColoredTags: false,
+					...updateColoredTags(state[action.collectionKey], action),
 				}
 			}
 		case RECEIVE_ADD_ITEMS_TO_COLLECTION:
