@@ -35,6 +35,11 @@ function makeFirstPageOnlyHandler(urlPath, allItems) {
 	return handler;
 }
 
+const isSearchFor = phrase => request => {
+	const url = new URL(request.url());
+	return url.pathname === TOP_ITEMS_PATH && url.searchParams.get('q') === phrase;
+};
+
 test.describe('Request backoff', () => {
 	let server;
 
@@ -148,10 +153,6 @@ test.describe('Request backoff', () => {
 	test('Results of a search are requested once when an earlier search completes in the meantime', async ({ page, serverPort }) => {
 		const earlierGate = makeGate();
 		const laterGate = makeGate();
-		const isSearchFor = phrase => request => {
-			const url = new URL(request.url());
-			return url.pathname === TOP_ITEMS_PATH && url.searchParams.get('q') === phrase;
-		};
 		const makeSearchHandler = (phrase, gate) => {
 			const items = generateTestItems(3, { keyPrefix: phrase.toUpperCase(), titlePrefix: `Result for ${phrase}` });
 			const gated = makeGatedHandler(TOP_ITEMS_PATH, items, gate);
@@ -185,5 +186,32 @@ test.describe('Request backoff', () => {
 
 		await expect(page.getByRole('row', { name: 'Result for beta 000' })).toBeVisible();
 		expect(laterRequestCount).toBe(1);
+	});
+
+	// Both searches request the same range of items. The earlier one never completes in this test.
+	test('A failing search is retried while an earlier search is still pending', async ({ page, serverPort }) => {
+		const earlierHandler = makeGatedHandler(TOP_ITEMS_PATH, [], makeGate());
+		const laterHandler = makeFailingItemsHandler(TOP_ITEMS_PATH);
+		const getPhrase = req => new URL(req.url, 'http://localhost').searchParams.get('q');
+		await page.clock.install();
+		server = await loadFixtureState('desktop-test-user-library-view', serverPort, page, [
+			makeCustomHandler(`${TOP_ITEMS_PATH}/tags`, []),
+			(req, resp) => getPhrase(req) === 'alpha' && earlierHandler(req, resp),
+			(req, resp) => getPhrase(req) === 'beta' && laterHandler(req, resp),
+			makeCustomHandler('/api/', [], { totalResults: 0 }),
+		]);
+
+		const searchBox = page.getByRole('searchbox', { name: 'Title, Creator, Year' });
+		const earlierRequest = page.waitForRequest(isSearchFor('alpha'));
+		await searchBox.fill('alpha');
+		await earlierRequest;
+		const laterResponse = page.waitForResponse(response => isSearchFor('beta')(response.request()));
+		await searchBox.fill('beta');
+		expect((await laterResponse).status()).toBe(400);
+
+		laterHandler.recover();
+		await passTime(page, TIME_TO_RECOVER);
+		await page.clock.resume();
+		await expect(page.getByRole('row', { name: 'Backoff Item 000' })).toBeVisible();
 	});
 });

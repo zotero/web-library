@@ -213,11 +213,10 @@ const updateFetchingState = ({ requests: prevRequests = [] } = {}, action) => {
 	const limit = 'queryOptions' in action ? action.queryOptions.limit : null;
 
 	const end = start + limit;
-	// the same range can be requested more than once at a time, a completed request ends only one of these
-	const completedIndex = prevRequests.findIndex(r => r[0] === start && r[1] === end);
+	// the same range can be requested more than once at a time, so completed requests are matched by id
 	const requests = action.type.startsWith('REQUEST') ?
-		[...prevRequests, [start, end]] :
-		prevRequests.filter((_, index) => index !== completedIndex);
+		[...prevRequests, [start, end, action.id]] :
+		prevRequests.filter(r => r[2] !== action.id);
 
 	return {
 		requests,

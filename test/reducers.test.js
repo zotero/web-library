@@ -1,4 +1,6 @@
 import { populateGroups, populateItemKeys, populateTags, updateFetchingState } from '../src/js/common/reducers';
+import { ERROR_ITEMS_SECONDARY, QUERY_SECONDARY, REQUEST_ITEMS_SECONDARY } from '../src/js/constants/actions';
+import secondary from '../src/js/reducers/secondary';
 
 const receivePage = (start, limit, totalResults) => ({ queryOptions: { start, limit }, totalResults });
 
@@ -61,19 +63,42 @@ describe('updateFetchingState', () => {
 	const queryOptions = { start: 0, limit: 50 };
 
 	test('keeps fetching until every request for the same range has completed', () => {
-		let state = updateFetchingState({}, { type: 'REQUEST_TOP_ITEMS', queryOptions });
-		state = updateFetchingState(state, { type: 'REQUEST_TOP_ITEMS', queryOptions });
+		let state = updateFetchingState({}, { type: 'REQUEST_TOP_ITEMS', id: 1, queryOptions });
+		state = updateFetchingState(state, { type: 'REQUEST_TOP_ITEMS', id: 2, queryOptions });
 
-		state = updateFetchingState(state, { type: 'ERROR_TOP_ITEMS', queryOptions });
-		expect(state).toEqual({ requests: [[0, 50]], isFetching: true });
+		state = updateFetchingState(state, { type: 'ERROR_TOP_ITEMS', id: 2, queryOptions });
+		expect(state).toEqual({ requests: [[0, 50, 1]], isFetching: true });
 
-		state = updateFetchingState(state, { type: 'RECEIVE_TOP_ITEMS', queryOptions });
+		state = updateFetchingState(state, { type: 'RECEIVE_TOP_ITEMS', id: 1, queryOptions });
 		expect(state).toEqual({ requests: [], isFetching: false });
 	});
 
-	test('ignores a completed request it does not know about', () => {
-		const state = updateFetchingState({ requests: [[50, 100]] }, { type: 'RECEIVE_TOP_ITEMS', queryOptions });
+	test('ignores a completed request it does not know about, also when it is for the same range', () => {
+		const state = updateFetchingState({ requests: [[0, 50, 2]] }, { type: 'RECEIVE_TOP_ITEMS', id: 1, queryOptions });
 
-		expect(state).toEqual({ requests: [[50, 100]], isFetching: true });
+		expect(state).toEqual({ requests: [[0, 50, 2]], isFetching: true });
+	});
+});
+
+describe('secondary', () => {
+	const requestItems = id => ({ type: REQUEST_ITEMS_SECONDARY, id, queryOptions: { start: 0, limit: 50 } });
+
+	test('forgets pending requests when the query changes', () => {
+		let state = secondary(undefined, { type: QUERY_SECONDARY, query: { q: 'alpha' } });
+		state = secondary(state, requestItems(1));
+		state = secondary(state, { type: QUERY_SECONDARY, query: { q: 'beta' } });
+		expect(state).toMatchObject({ requests: [], isFetching: false });
+
+		state = secondary(state, requestItems(2));
+		state = secondary(state, { ...requestItems(2), type: ERROR_ITEMS_SECONDARY });
+		expect(state).toMatchObject({ requests: [], isFetching: false });
+	});
+
+	test('keeps pending requests when the query stays the same', () => {
+		let state = secondary(undefined, { type: QUERY_SECONDARY, query: { q: 'alpha' } });
+		state = secondary(state, requestItems(1));
+		state = secondary(state, { type: QUERY_SECONDARY, query: { q: 'alpha' } });
+
+		expect(state.requests).toEqual([[0, 50, 1]]);
 	});
 });

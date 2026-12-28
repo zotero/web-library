@@ -47,6 +47,7 @@ const query = (state = defaultState, action, entireState) => {
 				current: query,
 				totalResults: isChanged ? undefined : state.totalResults,
 				keys: isChanged ? [] : state.keys,
+				requests: isChanged ? [] : state.requests,
 				isFetching: false,
 				tags: isChanged ? {} : state.tags
 			};

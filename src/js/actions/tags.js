@@ -5,7 +5,7 @@ import { maxColoredTags, maxConcurrentTagPages } from '../constants/constants';
 import { escapeBooleanSearches } from '../common/actions';
 import { getTagsSourceSignature } from '../common/tags';
 import { makeRequestsUpTo, mapWithConcurrency } from '../utils';
-import { deleteLibrarySettings, requestWithBackoff, updateLibrarySettings } from '.';
+import { deleteLibrarySettings, requestTracker, requestWithBackoff, updateLibrarySettings } from '.';
 
 let activeTagsPrefetch = null;
 
@@ -76,9 +76,10 @@ const fetchTagsBase = (type, queryConfig, queryOptions = {}) => {
 		const { libraryKey } = state.current;
 
 		const api = getApi({ config, libraryKey }, type, queryConfig);
+		const id = requestTracker.id++;
 
 		dispatch({
-			type: `REQUEST_${type}`,
+			type: `REQUEST_${type}`, id,
 			libraryKey, ...queryConfig, queryOptions
 		});
 
@@ -92,7 +93,7 @@ const fetchTagsBase = (type, queryConfig, queryOptions = {}) => {
 			return { tags, response, totalResults };
 		}
 		const payload = { libraryKey, ...queryConfig, queryOptions };
-		return dispatch(requestWithBackoff(makeRequest, { type, payload }));
+		return dispatch(requestWithBackoff(makeRequest, { id, type, payload }));
 	}
 }
 
