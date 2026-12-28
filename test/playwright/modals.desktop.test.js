@@ -1,6 +1,7 @@
 import {test, expect} from "../utils/playwright-fixtures.js";
 import {closeServer, generateTestItems, generateTestTags, getServer, loadFixtureState, makeCustomHandler, makeGate, makePaginatedHandler, makeTextHandler, makeWriteHandler} from "../utils/fixed-state-server.js";
 import { waitForLoad } from "../utils/common.js";
+import { passTime } from "../utils/request-backoff.js";
 import testUserManageTags from '../fixtures/response/test-user-manage-tags.json' with { type: 'json' };
 import identifierSearchResults from '../fixtures/response/identifier-search-web-results.json' with { type: 'json' };
 import itemsInCollectionAlgorithms from '../fixtures/response/test-user-get-items-in-collection-algorithms.json' with { type: 'json' };
@@ -673,6 +674,75 @@ test.describe('Desktop Modal Focus Management', () => {
 
 		// Focus should be on the input which has an accessible label via a <label> element
 		await expect(dialog.getByRole('textbox', { name: /Enter a URL/ })).toBeFocused();
+	});
+
+	test.describe('Style Installer', () => {
+		const stylesData = [{ name: 'style-one', title: 'First Test Style' }];
+		const serverError = { status: 500, contentType: 'application/json', body: '{}' };
+		const notFound = { status: 404, contentType: 'text/html', body: '<html>Not Found</html>' };
+
+		// `getFailure` is called with the number of the request, starting from 1
+		const routeStyles = async (page, getFailure) => {
+			const requests = { count: 0 };
+			await page.route('**/_styles', route =>
+				route.fulfill(getFailure(++requests.count) ?? { contentType: 'application/json', body: JSON.stringify(stylesData) })
+			);
+			return requests;
+		};
+
+		const openInstaller = async page => {
+			const bibModal = page.getByRole('dialog', { name: 'Bibliography' });
+			await bibModal.getByRole('combobox', { name: 'Citation Style' }).click();
+			await page.getByRole('option', { name: /other styles available/ }).click();
+		};
+
+		test('Opens if fetching the list of styles succeeds on a retry', async ({ page, serverPort }) => {
+			// first attempt consists of two requests, the second one accepts a cached response
+			const requests = await routeStyles(page, count => count <= 2 ? serverError : null);
+			server = await loadFixtureState('desktop-test-user-item-view', serverPort, page);
+
+			await page.getByRole('button', { name: 'Create Bibliography' }).click();
+			await openInstaller(page);
+
+			await expect(page.getByRole('dialog', { name: 'Citation Style Installer' })).toBeVisible();
+			await expect(page.locator('.messages .message')).toHaveCount(0);
+			expect(requests.count).toBe(3);
+		});
+
+		test('Returns to the previous dialog if the list of styles cannot be fetched', async ({ page, serverPort }) => {
+			let isFailing = true;
+			const requests = await routeStyles(page, () => isFailing ? notFound : null);
+			await page.clock.install();
+			server = await loadFixtureState('desktop-test-user-item-view', serverPort, page);
+			const bibModal = page.getByRole('dialog', { name: 'Bibliography' });
+			const installer = page.getByRole('dialog', { name: 'Citation Style Installer' });
+
+			await page.getByRole('button', { name: 'Create Bibliography' }).click();
+			await openInstaller(page);
+			await expect(page.locator('.modal-backdrop.loading')).toBeVisible();
+			await expect(page.locator('.messages .message')).toHaveCount(0);
+
+			// retries wait 1, 2 and 5 seconds
+			await passTime(page, 8);
+			// time passed faster than requests were answered, so some of the last delay might be left
+			await page.clock.resume();
+			await expect(page.locator('.messages .message'))
+				.toHaveText(/^Error\s*List of citation styles could not be downloaded\.$/, { timeout: 10000 });
+			await expect(bibModal).toBeVisible();
+			await expect(installer).toBeHidden();
+			await expect(page.locator('.modal-backdrop.loading')).toHaveCount(0);
+			expect(requests.count).toBe(5);
+
+			await passTime(page, 60);
+			await page.clock.resume();
+			expect(requests.count).toBe(5);
+
+			// opening the installer again starts a fresh attempt
+			isFailing = false;
+			await openInstaller(page);
+			await expect(installer).toBeVisible();
+			expect(requests.count).toBe(6);
+		});
 	});
 
 	test('Focus is placed on search input in Style Installer modal and focus is trapped', async ({ page, serverPort }) => {

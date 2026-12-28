@@ -1,6 +1,15 @@
 'use strict';
 
 import { REQUEST_FETCH_STYLES, RECEIVE_FETCH_STYLES, ERROR_FETCH_STYLES } from '../constants/actions';
+import { runWithRetries } from './request';
+
+const requestStyles = async (stylesSourceUrl, options) => {
+	const response = await fetch(stylesSourceUrl, options);
+	if (!response.ok) {
+		throw new Error(`Style list download failed with status ${response.status}`);
+	}
+	return await response.json();
+};
 
 const fetchStyles = () => {
 	return async (dispatch, getState) => {
@@ -12,36 +21,32 @@ const fetchStyles = () => {
 		});
 
 		try {
-			const response = await fetch(stylesSourceUrl);
-			const stylesData = await response.json();
+			const { isFromCacheFallback, stylesData } = await runWithRetries(async attempt => {
+				try {
+					return { isFromCacheFallback: false, stylesData: await requestStyles(stylesSourceUrl) };
+				} catch (error) {
+					if (attempt > 0) {
+						throw error;
+					}
+					// try to fall back for a cached version
+					return { isFromCacheFallback: true, stylesData: await requestStyles(stylesSourceUrl, { cache: 'force-cache' }) };
+				}
+			});
 
 			dispatch({
 				type: RECEIVE_FETCH_STYLES,
-				isFromCacheFallback: false,
+				isFromCacheFallback,
 				stylesSourceUrl,
 				stylesData,
 			});
 			return stylesData;
-		} catch {
-			try {
-				// try to fall back for a cached version
-				const response = await fetch(stylesSourceUrl, { 'cache': 'force-cache' });
-				const stylesData = await response.json();
-
-				dispatch({
-					type: RECEIVE_FETCH_STYLES,
-					isFromCacheFallback: true,
-					stylesSourceUrl,
-					stylesData,
-				});
-				return stylesData;
-			} catch(error) {
-				dispatch({
-					type: ERROR_FETCH_STYLES,
-					stylesSourceUrl,
-					error
-				});
-			}
+		} catch (error) {
+			console.error(error);
+			dispatch({
+				type: ERROR_FETCH_STYLES,
+				stylesSourceUrl,
+				error: 'List of citation styles could not be downloaded.',
+			});
 		}
 	}
 }

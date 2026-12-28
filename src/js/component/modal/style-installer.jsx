@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, memo } from 'react'
 import { useDebouncedCallback } from 'use-debounce';
 import { useDispatch, useSelector } from 'react-redux';
 import { Button, FocusTrap, Icon } from 'web-common/components';
+import { usePrevious } from 'web-common/hooks';
 import { omit } from 'web-common/utils';
 
 import Input from '../form/input';
@@ -104,6 +105,8 @@ const StyleInstallerModal = () => {
 	const isTouchOrSmall = useSelector(state => state.device.isTouchOrSmall);
 	const isOpen = useSelector(state => state.modal.id === STYLE_INSTALLER);
 	const fromData = useSelector(state => state.modal.from);
+	const wasFetching = usePrevious(isFetching);
+	const wasOpen = usePrevious(isOpen);
 
 	const searchInputRef = useRef(null);
 	const [isWorkerReady, setIsWorkerReady] = useState(false);
@@ -188,10 +191,17 @@ const StyleInstallerModal = () => {
 	}, [stylesData]);
 
 	useEffect(() => {
-		if (isOpen && !stylesData && !isFetching) {
+		if (isOpen && !wasOpen && !stylesData && !isFetching) {
 			dispatch(fetchStyles());
 		}
-	}, [dispatch, isOpen, stylesData, isFetching]);
+	}, [dispatch, isFetching, isOpen, stylesData, wasOpen]);
+
+	// without the list there is nothing to show, return to the previous dialog
+	useEffect(() => {
+		if (isOpen && wasFetching && !isFetching && !stylesData) {
+			handleClose();
+		}
+	}, [handleClose, isFetching, isOpen, stylesData, wasFetching]);
 
 	const isReady = stylesData !== null && !isFetching && isWorkerReady;
 	const localCitationStyles = [...coreCitationStyles, ...installedCitationStyles];
