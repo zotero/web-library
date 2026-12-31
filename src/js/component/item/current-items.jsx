@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import ItemsTableToolbar from 'component/item/items/toolbar';
 import ItemsTable from './items/table';
 import ItemsList from './items/list';
+import ResultsStatus from './items/results-status';
 import TouchHeaderWrap from '../../component/touch-header-wrap';
 import TouchFooter from '../../component/touch-footer';
 import { useSourceSignature } from '../../hooks';
@@ -35,6 +36,7 @@ const CurrentItems = props => {
 
 	return (
 		<div className="items-container">
+			<ResultsStatus sourceSignature={ sourceSignature } />
 			{isTouchOrSmall ? (
 				<Fragment>
 					{(isLarge && !isEmbedded) && <TouchHeaderWrap

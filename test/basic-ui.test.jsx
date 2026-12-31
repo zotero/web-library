@@ -75,9 +75,15 @@ describe('Basic UI', () => {
 		expect(screen.queryByRole('button', { name: 'Clear Search' })).not.toBeInTheDocument();
 		const searchBox = screen.getByRole('searchbox', { name: 'Search Title, Creator, Year' });
 
+		expect(screen.queryByText('83 items')).not.toBeInTheDocument();
+
 		await user.type(searchBox, 'pathfinding');
 		await waitFor(() => expect(searchBox).toHaveValue('pathfinding'));
 		await screen.findByText('7 items in this view', {}, { timeout: 5000 });
+		const results = await screen.findByText('7 items', {}, { timeout: 5000 });
+		expect(results).toHaveAttribute('aria-live', 'polite');
+		expect(results).toHaveAttribute('aria-atomic', 'true');
+		expect(searchBox).toHaveFocus();
 		expect(await screen.findByRole('row', { name: 'Summary of pathfinding algorithms used in game development' })).toBeInTheDocument();
 		expect(screen.queryByRole('row', { name: 'Border Collie' })).not.toBeInTheDocument();
 
@@ -87,6 +93,7 @@ describe('Basic UI', () => {
 
 		await waitFor(() => expect(searchBox).toHaveValue(''));
 		await waitFor(() => expect(screen.getByText('83 items in this view')).toBeInTheDocument());
+		await waitFor(() => expect(results).toHaveTextContent('83 items'));
 		expect(await screen.findByRole('row', { name: 'Border Collie' })).toBeInTheDocument();
 		expect(screen.queryByRole('row', { name: 'Summary of pathfinding algorithms used in game development' })).not.toBeInTheDocument();
 	});
@@ -137,6 +144,8 @@ describe('Basic UI', () => {
 		).not.toBeInTheDocument();
 
 		expect(screen.getByText('10 items in this view')).toBeInTheDocument();
+		const results = await screen.findByText('10 items', {}, { timeout: 5000 });
+		expect(results).toHaveAttribute('aria-live', 'polite');
 	});
 
 	test('Filtering tags', async () => {
@@ -211,6 +220,8 @@ describe('Basic UI', () => {
 		).toBeInTheDocument();
 
 		expect(screen.getByText('7 items in this view')).toBeInTheDocument();
+		const results = await screen.findByText('7 items', {}, { timeout: 5000 });
+		expect(results).toHaveAttribute('aria-live', 'polite');
 	});
 
 	test('Selecting item', async () => {
